@@ -1,3 +1,32 @@
+/** Professional matches from the matches service; one archive may contain many maps. */
+export interface MatchItem {
+  match_id: number;
+  url: string;
+  team1: string;
+  team2: string;
+  score: string;
+  winner: string;
+  event: string;
+  match_date: string;
+  match_time: string;
+  demo_link: string;
+}
+
+export interface MatchListResult {
+  data: MatchItem[];
+  page: number;
+  size: number;
+  total: number;
+  totalPages: number;
+  hasNext: boolean;
+}
+
+export interface MatchImportRequest {
+  match_id: number;
+  demo_link: string;
+  match_url: string;
+}
+
 export type WanmeiClientStatus = "client_not_running" | "client_not_logged_in" | "ready";
 
 export interface WanmeiMatchItem {

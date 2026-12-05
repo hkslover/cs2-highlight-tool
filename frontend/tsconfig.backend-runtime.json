@@ -34,6 +34,7 @@
     "src/domains/debug/debugPlaybackPolicy.ts",
     "src/domains/debug/debugSessionStore.ts",
     "src/domains/debug/debugSettingsStore.ts",
-    "src/features/ads/composables/useAdsPreload.ts"
+    "src/features/ads/composables/useAdsPreload.ts",
+    "src/features/import/composables/matchImportCore.ts"
   ]
 }

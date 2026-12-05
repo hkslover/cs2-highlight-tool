@@ -88,4 +88,5 @@ export interface ProgressMessage {
  active: boolean;
  percent: number;
  indeterminate: boolean;
+ stage?: string;
 }

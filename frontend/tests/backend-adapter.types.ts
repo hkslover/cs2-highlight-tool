@@ -5,7 +5,7 @@ import type {
   BackendResult,
 } from "../src/shared/backend";
 import type { ClipSettings, GeneratePluginJSONRequest } from "../src/shared/types";
-import type { WanmeiMatchListResult } from "../src/shared/types/import";
+import type { MatchListResult, WanmeiMatchListResult } from "../src/shared/types/import";
 
 type GeneratedAppModule = typeof import("../wailsjs/go/app/App");
 type GeneratedMethod = keyof GeneratedAppModule;
@@ -65,3 +65,16 @@ callBackend("ListWanmeiRecentMatches", "1");
 const wrongReturnType: Promise<string> = callBackend("GetClipSettings");
 
 void wrongReturnType;
+
+const professionalMatches: Promise<MatchListResult> = backend.ListMatches(1);
+const professionalDemos: Promise<string[]> = backend.ImportMatch({
+  match_id: 2400778,
+  demo_link: "https://www.hltv.org/download/demo/114434",
+  match_url: "https://www.hltv.org/matches/2400778/a-v-b",
+});
+void professionalMatches;
+void professionalDemos;
+// @ts-expect-error ListMatches accepts a numeric page.
+backend.ListMatches("1");
+// @ts-expect-error ImportMatch requires both source links, not just an ID.
+backend.ImportMatch({ match_id: 2400778 });

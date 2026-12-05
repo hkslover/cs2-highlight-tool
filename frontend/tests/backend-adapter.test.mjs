@@ -65,6 +65,18 @@ test("named adapter methods use the same live App boundary", async () => {
   assert.deepEqual(received, ["2026.09.08"]);
 });
 
+test("match methods preserve pagination arguments and all imported demo paths", async () => {
+  const request = { match_id: 2400778, demo_link: "demo", match_url: "match" };
+  const paths = ["map1.dem", "map2.dem"];
+  const list = { data: [], page: 2, size: 10, total: 16, totalPages: 2, hasNext: false };
+  installApp({
+    ListMatches: async (page) => { assert.equal(page, 2); return list; },
+    ImportMatch: async (value) => { assert.strictEqual(value, request); return paths; },
+  });
+  assert.strictEqual(await backend.ListMatches(2), list);
+  assert.strictEqual(await backend.ImportMatch(request), paths);
+});
+
 test("propagates a backend rejection without hiding it", async () => {
   const failure = new Error("backend failure");
   installApp({

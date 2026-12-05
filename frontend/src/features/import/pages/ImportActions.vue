@@ -62,6 +62,21 @@
           <div class="method-card-title">{{ t("main.import.btn_steam") }}</div>
           <div class="method-card-desc">{{ t("main.import.card_steam_desc") }}</div>
         </button>
+
+        <button
+          type="button"
+          class="method-card"
+          :disabled="importing"
+          @click="$router.push({ name: 'import-matches' })"
+        >
+          <div class="method-card-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M8 3h8v5a4 4 0 0 1-8 0V3Zm0 2H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4M12 12v6m-4 3h8m-8 0v-3h8v3" />
+            </svg>
+          </div>
+          <div class="method-card-title">{{ t("main.import.btn_matches") }}</div>
+          <div class="method-card-desc">{{ t("main.import.card_matches_desc") }}</div>
+        </button>
       </div>
     </n-card>
   </div>

@@ -8,7 +8,9 @@ require (
 	// 固定到 master 伪版本：v6.0.0-rc.1 之后才修复了 2026-11-11 CS2 更新引入的 fixed8/fixed16/fixed32
 	// 实体字段编码（旧版本按 varint 读取导致包错位，新 Demo 从第 31 帧起解析失败）。上游打 tag 后换成正式版本。
 	github.com/markus-wa/demoinfocs-golang/v6 v6.0.0-rc.1.0.20261112163323-7ce5901fc9df
+	github.com/nwaples/rardecode/v2 v2.4.6
 	github.com/wailsapp/wails/v2 v2.17.1
+	golang.org/x/net v0.60.0
 	golang.org/x/sys v0.48.0
 	google.golang.org/protobuf v1.36.12
 )
@@ -54,7 +56,6 @@ require (
 	github.com/wailsapp/go-webview2 v1.0.22 // indirect
 	go4.org v0.0.0-20200411211856-f5505b9728dd // indirect
 	golang.org/x/crypto v0.57.0 // indirect
-	golang.org/x/net v0.60.0 // indirect
 	golang.org/x/text v0.42.0 // indirect
 )
 

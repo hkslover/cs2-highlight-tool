@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 )
 
@@ -12,9 +13,10 @@ import (
 type platformImportPlatform string
 
 const (
-	platformImportFiveE  platformImportPlatform = "5e"
-	platformImportWanmei platformImportPlatform = "wanmei"
-	platformImportSteam  platformImportPlatform = "steam"
+	platformImportFiveE   platformImportPlatform = "5e"
+	platformImportWanmei  platformImportPlatform = "wanmei"
+	platformImportSteam   platformImportPlatform = "steam"
+	platformImportMatches platformImportPlatform = "matches"
 )
 
 // platformImportKey is the normalized identity of one platform import. Callers
@@ -27,8 +29,8 @@ type platformImportKey struct {
 }
 
 type platformImportResult struct {
-	path string
-	err  error
+	paths []string
+	err   error
 }
 
 // platformImportTask is one in-flight real import. The owning caller writes
@@ -73,6 +75,23 @@ func (c *platformImportCoordinator) do(
 	key platformImportKey,
 	fn func(context.Context) (string, error),
 ) (path string, ranImport bool, err error) {
+	paths, ranImport, err := c.doPaths(runCtx, waitCtx, key, func(ctx context.Context) ([]string, error) {
+		value, err := fn(ctx)
+		return []string{value}, err
+	})
+	if len(paths) > 0 {
+		path = paths[0]
+	}
+	return path, ranImport, err
+}
+
+// doPaths coordinates an entire multi-demo batch; each caller owns its result slice.
+func (c *platformImportCoordinator) doPaths(
+	runCtx context.Context,
+	waitCtx context.Context,
+	key platformImportKey,
+	fn func(context.Context) ([]string, error),
+) (paths []string, ranImport bool, err error) {
 	if runCtx == nil {
 		runCtx = context.Background()
 	}
@@ -80,8 +99,8 @@ func (c *platformImportCoordinator) do(
 		waitCtx = context.Background()
 	}
 	if c == nil {
-		path, err = fn(runCtx)
-		return path, true, err
+		paths, err = fn(runCtx)
+		return slices.Clone(paths), true, err
 	}
 
 	c.mu.Lock()
@@ -92,14 +111,14 @@ func (c *platformImportCoordinator) do(
 		task.waiters++
 		c.mu.Unlock()
 
-		path, err = task.wait(waitCtx)
+		paths, err = task.wait(waitCtx)
 
 		c.mu.Lock()
 		if task.waiters > 0 {
 			task.waiters--
 		}
 		c.mu.Unlock()
-		return path, false, err
+		return paths, false, err
 	}
 	task := &platformImportTask{done: make(chan struct{})}
 	c.tasks[key] = task
@@ -114,7 +133,7 @@ func (c *platformImportCoordinator) do(
 				err = fmt.Errorf("平台导入任务异常终止: %v", recovered)
 			}
 			c.mu.Lock()
-			task.result = platformImportResult{path: path, err: err}
+			task.result = platformImportResult{paths: slices.Clone(paths), err: err}
 			delete(c.tasks, key)
 			c.mu.Unlock()
 			close(task.done)
@@ -122,10 +141,10 @@ func (c *platformImportCoordinator) do(
 				panic(recovered)
 			}
 		}()
-		path, err = fn(runCtx)
+		paths, err = fn(runCtx)
 	}()
 
-	return path, true, err
+	return slices.Clone(paths), true, err
 }
 
 // waiterCount reports how many callers currently wait for the in-flight task
@@ -144,12 +163,12 @@ func (c *platformImportCoordinator) waiterCount(key platformImportKey) int {
 	return task.waiters
 }
 
-func (t *platformImportTask) wait(ctx context.Context) (string, error) {
+func (t *platformImportTask) wait(ctx context.Context) ([]string, error) {
 	select {
 	case <-t.done:
-		return t.result.path, t.result.err
+		return slices.Clone(t.result.paths), t.result.err
 	case <-ctx.Done():
-		return "", ctx.Err()
+		return nil, ctx.Err()
 	}
 }
 
