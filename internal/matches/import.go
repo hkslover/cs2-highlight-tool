@@ -24,6 +24,7 @@ const batchIndexName = "demos.json"
 // returns the complete batch. The index records batch membership (not a claim
 // that a cached demo's tail is intact). Failed/canceled batches are not indexed.
 func (c *Client) Import(ctx context.Context, request ImportRequest, workspaceRoot string, progress download.ProgressFunc) ([]string, error) {
+	defer c.httpClient.CloseIdleConnections()
 	request, err := ValidateRequest(request)
 	if err != nil {
 		return nil, err
@@ -63,7 +64,7 @@ func (c *Client) Import(ctx context.Context, request ImportRequest, workspaceRoo
 	archive := filepath.Join(staging, "demos.rar")
 	// Keep the operation active during extraction and commit, after the file
 	// downloader sends its terminal event.
-	if err := c.downloadFile(ctx, demoURL, archive, func(active bool, percent float64, indeterminate bool) {
+	if err := c.downloadFile(ctx, demoURL, request.MatchURL, archive, func(active bool, percent float64, indeterminate bool) {
 		if progress != nil && active {
 			progress(true, percent, indeterminate)
 		}

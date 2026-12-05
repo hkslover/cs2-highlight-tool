@@ -10,6 +10,7 @@ require (
 	github.com/markus-wa/demoinfocs-golang/v6 v6.0.0-rc.1.0.20261112163323-7ce5901fc9df
 	github.com/nwaples/rardecode/v2 v2.4.6
 	github.com/wailsapp/wails/v2 v2.17.1
+	golang.org/x/net v0.60.0
 	golang.org/x/sys v0.48.0
 	google.golang.org/protobuf v1.36.12
 )
@@ -55,7 +56,6 @@ require (
 	github.com/wailsapp/go-webview2 v1.0.22 // indirect
 	go4.org v0.0.0-20200411211856-f5505b9728dd // indirect
 	golang.org/x/crypto v0.57.0 // indirect
-	golang.org/x/net v0.60.0 // indirect
 	golang.org/x/text v0.42.0 // indirect
 )
 

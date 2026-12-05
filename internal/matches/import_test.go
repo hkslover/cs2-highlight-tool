@@ -65,10 +65,10 @@ func importClient(t *testing.T, archive []byte) (*Client, *int) {
 	t.Helper()
 	c := resolverClient(t, 302, "https://demo.hltv.org/demos/match.rar")
 	calls := 0
-	c.downloadFile = func(ctx context.Context, rawURL, target string, progress download.ProgressFunc) error {
+	c.downloadFile = func(ctx context.Context, rawURL, referer, target string, progress download.ProgressFunc) error {
 		calls++
-		if rawURL != "https://demo.hltv.org/demos/match.rar" {
-			t.Fatal(rawURL)
+		if rawURL != "https://demo.hltv.org/demos/match.rar" || referer != matchRequest().MatchURL {
+			t.Fatalf("url=%s referer=%s", rawURL, referer)
 		}
 		if progress != nil {
 			progress(true, 50, false)

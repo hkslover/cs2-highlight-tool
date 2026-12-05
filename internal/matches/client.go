@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"cs2-highlight-tool-v2/internal/download"
+	"golang.org/x/net/publicsuffix"
 )
 
 const (
@@ -56,22 +58,23 @@ type ImportRequest struct {
 type Client struct {
 	endpoint     string
 	httpClient   *http.Client
-	downloadFile func(context.Context, string, string, download.ProgressFunc) error
+	downloadFile func(context.Context, string, string, string, download.ProgressFunc) error
 	extract      func(context.Context, string, string) ([]string, error)
 }
 
 func NewClient() *Client {
-	return &Client{
-		endpoint:   ListURL,
-		httpClient: &http.Client{Timeout: 25 * time.Second},
-		downloadFile: func(ctx context.Context, rawURL, target string, progress download.ProgressFunc) error {
-			return download.FileWithRedirectPolicyContext(ctx, rawURL, target, progress, archiveRedirectPolicy)
-		},
-		extract: extractDemos,
-	}
+	client := download.NewHTTPClient()
+	// Only the match source opts into HTTP/2. Other downloads keep their
+	// existing transport policy. Resolution and RAR transfer share this client.
+	client.Transport.(*http.Transport).ForceAttemptHTTP2 = true
+	client.Jar, _ = cookiejar.New(&cookiejar.Options{PublicSuffixList: publicsuffix.List})
+	c := &Client{endpoint: ListURL, httpClient: client, extract: extractDemos}
+	c.downloadFile = c.downloadArchive
+	return c
 }
 
 func (c *Client) List(ctx context.Context, page int) (*MatchListResult, error) {
+	defer c.httpClient.CloseIdleConnections()
 	if page < 1 {
 		page = 1
 	}
@@ -88,7 +91,9 @@ func (c *Client) List(ctx context.Context, page int) (*MatchListResult, error) {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
-	resp, err := c.httpClient.Do(req)
+	client := *c.httpClient
+	client.Timeout = 25 * time.Second
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("获取比赛列表失败: %w", err)
 	}
@@ -136,17 +141,16 @@ func isHLTVPage(u *url.URL) bool {
 	return u != nil && u.Scheme == "https" && u.User == nil && (u.Host == "www.hltv.org" || u.Host == "hltv.org")
 }
 
-// resolveDemoURL mirrors get_demo_url.py: GET with Referer/User-Agent, do not
-// follow the first redirect, and resolve Location relative to demo_link.
+// resolveDemoURL follows get_demo_url.py's GET/Location flow, preserving the
+// navigation context and cookies for the subsequent archive transfer.
 func (c *Client) resolveDemoURL(ctx context.Context, request ImportRequest) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, request.DemoLink, nil)
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("Referer", request.MatchURL)
-	req.Header.Set("User-Agent", browserUserAgent)
-	req.Header.Set("Accept", "*/*")
+	setNavigationHeaders(req, request.MatchURL)
 	client := *c.httpClient
+	client.Timeout = 25 * time.Second
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	resp, err := client.Do(req)
 	if err != nil {
@@ -154,7 +158,7 @@ func (c *Client) resolveDemoURL(ctx context.Context, request ImportRequest) (str
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusForbidden {
-		return "", fmt.Errorf("HLTV 拒绝请求（HTTP 403 / Cloudflare 验证），请稍后重试，或从比赛页面手动下载 Demo 后通过本地文件导入")
+		return "", cloudflareError()
 	}
 	switch resp.StatusCode {
 	case 301, 302, 303, 307, 308:
