@@ -32,6 +32,8 @@ import type {
 import type { PendingChangelog } from "../types/changelog";
 import type {
   FiveEMatchListResult,
+  MatchListResult,
+  MatchImportRequest,
   SteamImportRequest,
   SteamMatchListResult,
   WanmeiMatchListResult,
@@ -127,6 +129,7 @@ export interface BackendApi {
   GetWorkActivity: () => Promise<WorkActivity>;
   GetWorkspaceState: () => Promise<WorkspaceState>;
   ImportFiveEMatch: (matchID: string) => Promise<string[]>;
+  ImportMatch: (request: MatchImportRequest) => Promise<string[]>;
   ImportManualDownload: (componentID: string) => Promise<StartupState>;
   ImportSteamMatch: (request: SteamImportRequest) => Promise<string[]>;
   ImportWanmeiMatch: (matchID: string) => Promise<string[]>;
@@ -135,6 +138,7 @@ export interface BackendApi {
     playerName: string,
     page: number,
   ) => Promise<FiveEMatchListResult>;
+  ListMatches: (page: number) => Promise<MatchListResult>;
   ListSteamRecentMatches: () => Promise<SteamMatchListResult>;
   ListWanmeiRecentMatches: (page: number) => Promise<WanmeiMatchListResult>;
   OpenDemoDirectory: () => Promise<void>;

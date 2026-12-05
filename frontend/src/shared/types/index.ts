@@ -49,6 +49,9 @@ export type {
 } from "./demo";
 
 export type {
+  MatchItem,
+  MatchListResult,
+  MatchImportRequest,
   WanmeiClientStatus,
   WanmeiMatchItem,
   WanmeiMatchListResult,

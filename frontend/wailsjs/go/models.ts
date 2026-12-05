@@ -1898,6 +1898,97 @@ export namespace fivee {
 
 }
 
+export namespace matches {
+
+	export class ImportRequest {
+	    match_id: number;
+	    demo_link: string;
+	    match_url: string;
+
+	    static createFrom(source: any = {}) {
+	        return new ImportRequest(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.match_id = source["match_id"];
+	        this.demo_link = source["demo_link"];
+	        this.match_url = source["match_url"];
+	    }
+	}
+	export class MatchItem {
+	    match_id: number;
+	    url: string;
+	    team1: string;
+	    team2: string;
+	    score: string;
+	    winner: string;
+	    event: string;
+	    match_date: string;
+	    match_time: string;
+	    demo_link: string;
+
+	    static createFrom(source: any = {}) {
+	        return new MatchItem(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.match_id = source["match_id"];
+	        this.url = source["url"];
+	        this.team1 = source["team1"];
+	        this.team2 = source["team2"];
+	        this.score = source["score"];
+	        this.winner = source["winner"];
+	        this.event = source["event"];
+	        this.match_date = source["match_date"];
+	        this.match_time = source["match_time"];
+	        this.demo_link = source["demo_link"];
+	    }
+	}
+	export class MatchListResult {
+	    data: MatchItem[];
+	    page: number;
+	    size: number;
+	    total: number;
+	    totalPages: number;
+	    hasNext: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new MatchListResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.data = this.convertValues(source["data"], MatchItem);
+	        this.page = source["page"];
+	        this.size = source["size"];
+	        this.total = source["total"];
+	        this.totalPages = source["totalPages"];
+	        this.hasNext = source["hasNext"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace producews {
 	
 	export class QueueState {

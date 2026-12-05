@@ -31,6 +31,11 @@ const routes: RouteRecordRaw[] = [
         name: "import-steam",
         component: () => import("@/features/import/pages/SteamImport.vue"),
       },
+      {
+        path: "matches",
+        name: "import-matches",
+        component: () => import("@/features/import/pages/MatchesImport.vue"),
+      },
     ],
   },
   {

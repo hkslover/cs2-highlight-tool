@@ -142,6 +142,10 @@ export function ImportManualDownload(arg1) {
   return window['go']['app']['App']['ImportManualDownload'](arg1);
 }
 
+export function ImportMatch(arg1) {
+  return window['go']['app']['App']['ImportMatch'](arg1);
+}
+
 export function ImportSteamMatch(arg1) {
   return window['go']['app']['App']['ImportSteamMatch'](arg1);
 }
@@ -156,6 +160,10 @@ export function LaunchDebugGame(arg1) {
 
 export function ListFiveERecentMatches(arg1, arg2) {
   return window['go']['app']['App']['ListFiveERecentMatches'](arg1, arg2);
+}
+
+export function ListMatches(arg1) {
+  return window['go']['app']['App']['ListMatches'](arg1);
 }
 
 export function ListSteamRecentMatches() {
