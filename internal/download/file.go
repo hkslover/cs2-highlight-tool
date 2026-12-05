@@ -99,7 +99,13 @@ func File(url, targetPath string, emitProgress ProgressFunc) error {
 	return FileWithContext(context.Background(), url, targetPath, emitProgress)
 }
 
-func FileWithContext(ctx context.Context, url, targetPath string, emitProgress ProgressFunc) (err error) {
+func FileWithContext(ctx context.Context, url, targetPath string, emitProgress ProgressFunc) error {
+	return FileWithRedirectPolicyContext(ctx, url, targetPath, emitProgress, nil)
+}
+
+// FileWithRedirectPolicyContext preserves the normal streaming/timeouts while
+// allowing a source to restrict every redirect. A nil policy keeps the default.
+func FileWithRedirectPolicyContext(ctx context.Context, url, targetPath string, emitProgress ProgressFunc, policy func(*http.Request, []*http.Request) error) (err error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -112,6 +118,7 @@ func FileWithContext(ctx context.Context, url, targetPath string, emitProgress P
 	}
 
 	client := newHTTPClient()
+	client.CheckRedirect = policy
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
