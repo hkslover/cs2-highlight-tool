@@ -18,6 +18,7 @@ CS2 Demo 导入、片段选择、自动录制与后期拼接的 Windows 桌面�
 | `internal/release/`、`internal/endpoints/`、`internal/download/` | Release 快照、下载地址策略、下载与解压 |
 | `internal/demo/` | Demo 解析、击杀事实、整局 POV 计划 |
 | `internal/wanmei/`、`internal/fivee/` | 对战平台查询与 Demo 下载 |
+| `internal/matches/` | 职业比赛分页查询、HLTV 下载重定向解析、RAR 多 Demo 安全解压与整组缓存提交 |
 | `internal/steam/` | Steam 官方匹配查询与 Demo 下载：Game Coordinator 绑定（仅 Windows）、分享码编解码、GC protobuf 子集解码、`.dem.bz2` 下载与原子提交；本地 `steam_api64.dll` 只在运行时从用户 CS2 安装目录加载，不内嵌/释放/执行任何 Valve 二进制 |
 | `internal/plugingen/`、`internal/clipsjson/` | 无副作用的片段归一化/历史过滤/生成规划与插件 JSON 动作构建 |
 | `internal/producews/` | 制作 WebSocket、队列、take 状态与诊断 |
@@ -92,6 +93,7 @@ CS2 Demo 导入、片段选择、自动录制与后期拼接的 Windows 桌面�
 - `ImportSteamMatch` 接受 `match_id`（列表项）或 `share_code`（可查询该账号未参与的比赛，已验证）。列表快照保存 demo 下载地址，命中时下载不经过 GC（CS2 运行中也能下载），未命中才用 `FullGameInfo` 查询；产物为 `<dataDir>/demo/steam/<matchID>/<matchID>.dem`，复用 `(steam, matchID)` 导入协调键与 `download_progress`（组件 ID 前缀 `steam_import_`）。Valve 只保留约 30 天的官方 demo 下载链接，404 映射为可见的"链接已过期"。
 - 平台导入仅在解压文件经 `internal/download.CopyFile` 的同目录临时文件、Copy/Close 检查和 rename 提交完成后返回成功；失败只清理本次临时文件并保留旧目标。旧缓存命中前仅做 regular、长度和 `PBDEMS2`/`HL2DEMO` 文件戳的基本校验，不能据此证明尾部未截断；校验失败会重新获取，不默认引入版本化提交标记或强制全量重下。
 - 同一工作目录内按 `(平台, 规范化 matchID)` 共享在途导入任务（`internal/app/import_coordinator.go`）：同键并发只执行一次真实下载/解压/提交并返回同一路径，不同键继续并行，5e 与 wanmei 的同文本 ID 不得合并。失败不缓存，重试会重新执行真实任务；等待者退出只退出自己的等待。共享任务运行在工作目录生命周期 context 下并持有文件使用权直到真实任务退出，工作目录关闭会取消下载与解压（`download.UnzipWithContext` 在遍历和复制过程中检查 ctx）且不提交缓存；`download_progress` 只由真实任务发出。
+- 比赛导入入口为 `ListMatches(page)` / `ImportMatch({match_id,demo_link,match_url})`（`internal/app/app_matches.go`、`internal/matches/`）：列表请求 `https://cs2.snowblog.xyz/matches?pages=<页>&size=10`，页码最小为 1，保留 API 的 `data/page/size/total/totalPages/hasNext` 字段；`demo_link` 按 HLTV 下载入口发送 GET + User-Agent/Referer，从首跳 Location 解析 HTTPS HLTV RAR 地址，后续下载跳转逐跳校验，403/Cloudflare 验证返回可见错误，不自动绕过。单卷非加密 RAR 中全部 `.dem` 一次返回并导入，保存到 `<dataDir>/demo/matches/<matchID>/`，组成员记录在 `demos.json`（只记录成员，不证明尾部完整）；同键 `(matches, matchID)` 共享整组结果。全组解压、文件戳和路径校验通过后才按目录事务发布；失败保留旧组，恢复失败保留唯一暂存/备份目录供恢复。拒绝越界、链接、Windows 非法名和重复名；RAR 字典上限 256MiB、2048 条目、128 个 Demo、单文件 16GiB、总解压 64GiB，解压/非 Demo 跳过均响应工作目录取消。离开前端比赛页只停止页面消费，后台导入继续，重新进入可再次导入缓存。
 - `ParseDemoFile` 的 `players[]` 包含 `name/steam_id/steam_id_text/kills/deaths/assists`，不包含 `team`；`clip_players[]` 按玩家、回合、击杀组织。前端请求必须使用字符串 SteamID，不能将 JS number 的 `steam_id` 转回字符串使用。
 
 ### 设置与插件计划
