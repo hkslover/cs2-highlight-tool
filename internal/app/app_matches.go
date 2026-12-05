@@ -40,13 +40,14 @@ func (a *App) ImportMatch(request matches.ImportRequest) ([]string, error) {
 	paths, _, err := a.importCoordinator().doPaths(ctx, ctx,
 		platformImportKey{platform: platformImportMatches, matchID: id},
 		func(runCtx context.Context) ([]string, error) {
-			return matches.NewClient().Import(runCtx, request, dataDir, func(active bool, percent float64, indeterminate bool) {
+			return matches.NewClient().ImportWithStage(runCtx, request, dataDir, func(stage string, active bool, percent float64, indeterminate bool) {
 				if a.ctx == nil || runCtx.Err() != nil {
 					return
 				}
 				wailsruntime.EventsEmit(a.ctx, "download_progress", envsetup.ProgressMessage{
 					ComponentID: matches.ProgressPrefix + id,
 					Active:      active, Percent: percent, Indeterminate: indeterminate,
+					Stage: stage,
 				})
 			})
 		})

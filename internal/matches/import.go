@@ -18,12 +18,33 @@ import (
 	"github.com/nwaples/rardecode/v2"
 )
 
-const batchIndexName = "demos.json"
+const (
+	batchIndexName = "demos.json"
+
+	StageResolving   = "resolving"
+	StageDownloading = "downloading"
+	StageExtracting  = "extracting"
+)
+
+// StageProgressFunc reports active stage transitions alongside download progress.
+type StageProgressFunc func(stage string, active bool, percent float64, indeterminate bool)
 
 // Import downloads one RAR, validates every demo before publishing any, and
 // returns the complete batch. The index records batch membership (not a claim
 // that a cached demo's tail is intact). Failed/canceled batches are not indexed.
 func (c *Client) Import(ctx context.Context, request ImportRequest, workspaceRoot string, progress download.ProgressFunc) ([]string, error) {
+	var staged StageProgressFunc
+	if progress != nil {
+		staged = func(_ string, active bool, percent float64, indeterminate bool) {
+			progress(active, percent, indeterminate)
+		}
+	}
+	return c.ImportWithStage(ctx, request, workspaceRoot, staged)
+}
+
+// ImportWithStage behaves like Import and additionally reports each stage
+// ("resolving", "downloading", "extracting") to callers.
+func (c *Client) ImportWithStage(ctx context.Context, request ImportRequest, workspaceRoot string, progress StageProgressFunc) ([]string, error) {
 	defer c.httpClient.CloseIdleConnections()
 	request, err := ValidateRequest(request)
 	if err != nil {
@@ -41,8 +62,8 @@ func (c *Client) Import(ctx context.Context, request ImportRequest, workspaceRoo
 		return paths, nil
 	}
 	if progress != nil {
-		progress(true, 0, true)
-		defer progress(false, 0, false)
+		progress(StageResolving, true, 0, true)
+		defer progress("", false, 0, false)
 	}
 	if err := os.MkdirAll(filepath.Dir(cacheRoot), 0755); err != nil {
 		return nil, err
@@ -61,12 +82,15 @@ func (c *Client) Import(ctx context.Context, request ImportRequest, workspaceRoo
 	if err != nil {
 		return nil, err
 	}
+	if progress != nil {
+		progress(StageDownloading, true, 0, true)
+	}
 	archive := filepath.Join(staging, "demos.rar")
 	// Keep the operation active during extraction and commit, after the file
 	// downloader sends its terminal event.
 	if err := c.downloadFile(ctx, demoURL, request.MatchURL, archive, func(active bool, percent float64, indeterminate bool) {
 		if progress != nil && active {
-			progress(true, percent, indeterminate)
+			progress(StageDownloading, true, percent, indeterminate)
 		}
 	}); err != nil {
 		return nil, fmt.Errorf("下载比赛 Demo 失败: %w", err)
@@ -75,7 +99,7 @@ func (c *Client) Import(ctx context.Context, request ImportRequest, workspaceRoo
 		return nil, err
 	}
 	if progress != nil {
-		progress(true, 100, true)
+		progress(StageExtracting, true, 100, true)
 	}
 	extractRoot := filepath.Join(staging, "extract")
 	names, err := c.extract(ctx, archive, extractRoot)

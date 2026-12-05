@@ -40,6 +40,7 @@ import { useSettingsStore } from "@/domains/settings/settings-state";
 import { resetEditDomainForWorkspace } from "@/domains/edit";
 import { resetDebugSessionForWorkspace, resetDebugSettingsForWorkspace } from "@/domains/debug";
 import { resetEditSequenceDurationCache } from "@/features/edit/composables/useEditSequenceActions";
+import { resetMatchesListCacheForWorkspace } from "@/features/import/composables/useMatchesImport";
 import { preloadAds } from "@/features/ads/composables/useAdsPreload";
 
 const themeOverrides: GlobalThemeOverrides = {
@@ -160,6 +161,7 @@ function applyState(next: StartupState) {
     settingsStore.resetForWorkspace();
     resetEditDomainForWorkspace();
     resetEditSequenceDurationCache();
+    resetMatchesListCacheForWorkspace();
     resetDebugSessionForWorkspace();
     resetDebugSettingsForWorkspace();
   } else if (previousMode === "workspace_init" && next.mode !== "workspace_init") {

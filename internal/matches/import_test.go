@@ -115,6 +115,34 @@ func TestImportRARAllDemosAndCache(t *testing.T) {
 	}
 }
 
+func TestImportWithStageReportsStagesInOrder(t *testing.T) {
+	root := t.TempDir()
+	c, _ := importClient(t, testArchive())
+	type progressEvent struct {
+		stage         string
+		active        bool
+		percent       float64
+		indeterminate bool
+	}
+	var events []progressEvent
+	_, err := c.ImportWithStage(context.Background(), matchRequest(), root, func(stage string, active bool, percent float64, indeterminate bool) {
+		events = append(events, progressEvent{stage: stage, active: active, percent: percent, indeterminate: indeterminate})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []progressEvent{
+		{stage: StageResolving, active: true, percent: 0, indeterminate: true},
+		{stage: StageDownloading, active: true, percent: 0, indeterminate: true},
+		{stage: StageDownloading, active: true, percent: 50, indeterminate: false},
+		{stage: StageExtracting, active: true, percent: 100, indeterminate: true},
+		{stage: "", active: false, percent: 0, indeterminate: false},
+	}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events=%+v want=%+v", events, want)
+	}
+}
+
 func TestImportFailureAndCancellationPreserveOldBatch(t *testing.T) {
 	for _, cancelDuringExtract := range []bool{false, true} {
 		t.Run(map[bool]string{false: "invalid member", true: "cancel"}[cancelDuringExtract], func(t *testing.T) {

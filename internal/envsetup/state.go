@@ -125,6 +125,7 @@ type ProgressMessage struct {
 	Active        bool    `json:"active"`
 	Percent       float64 `json:"percent"`
 	Indeterminate bool    `json:"indeterminate"`
+	Stage         string  `json:"stage,omitempty"`
 }
 
 func newStartupState(cfg *config.Config, currentVersion string) StartupState {
