@@ -22,6 +22,9 @@
               </template>
             </n-button>
             <span class="panel-title">{{ t("main.import.btn_matches") }}</span>
+            <span v-if="state.total > 0" class="total-count">
+              {{ t("main.import.matches_total_badge", { total: state.total }) }}
+            </span>
           </n-space>
           <div class="header-actions">
             <n-button size="small" :loading="state.loading" @click="refresh">
@@ -52,111 +55,98 @@
           <div v-else-if="!state.rows.length && !state.listError" class="empty-state">
             <span>{{ t("main.import.matches_empty") }}</span>
           </div>
-          <div v-else class="match-cards">
-            <article
-              v-for="row in state.rows"
-              :key="row.match_id"
-              class="match-card"
-              :class="{ 'is-importing': state.importingID === row.match_id }"
-            >
-              <div class="card-top">
-                <div class="event-group" :title="row.event">
-                  <span class="event-dot" aria-hidden="true" />
-                  <span class="event-name">{{ row.event || "—" }}</span>
-                </div>
-                <div class="top-meta">
-                  <span class="match-time">{{ formatMatchTime(row) }}</span>
-                  <button
-                    v-if="row.url"
-                    type="button"
-                    class="hltv-link"
-                    :title="t('main.import.matches_open')"
-                    @click="openMatch(row)"
-                  >
-                    <span>{{ t("main.import.matches_open") }}</span>
-                    <n-icon size="12"><ExternalLinkIcon /></n-icon>
-                  </button>
-                </div>
-              </div>
+          <div v-else class="date-groups">
+            <section v-for="group in dateGroups" :key="group.key" class="date-group">
+              <header class="date-header">
+                <span class="date-label" :class="{ 'is-today': group.kind === 'today' }">
+                  {{ formatDateGroupLabel(group) }}
+                </span>
+                <span class="date-line" aria-hidden="true" />
+                <span class="date-count">
+                  {{ t("main.import.matches_group_count", { count: group.rows.length }) }}
+                </span>
+              </header>
 
-              <div class="card-main">
-                <div class="scoreboard">
-                  <div
-                    class="team team-left"
-                    :class="teamClass(row, 'team1')"
-                    :title="row.team1"
-                  >
-                    <span class="team-name">{{ row.team1 }}</span>
-                    <span
-                      v-if="winnerSide(row) === 'team1'"
-                      class="winner-pip"
-                      aria-hidden="true"
-                    />
+              <div class="match-cards">
+                <article
+                  v-for="row in group.rows"
+                  :key="row.match_id"
+                  class="match-card"
+                  :class="cardClasses(row)"
+                >
+                  <div class="time-rail" :title="formatMatchTime(row)">
+                    <span class="time-clock">{{ formatMatchClock(row) }}</span>
                   </div>
 
-                  <div class="score-pill" :aria-label="row.score || 'VS'">
-                    <template v-if="parsedScore(row)">
+                  <div class="fixture-stage">
+                    <div class="scoreboard">
                       <span
-                        class="score-num"
-                        :class="scoreClass(row, 'team1')"
-                      >{{ parsedScore(row)?.left }}</span>
-                      <span class="score-sep">:</span>
+                        class="team-name team-left"
+                        :class="sideClass(row, 'team1')"
+                        :title="row.team1"
+                      >{{ row.team1 }}</span>
+
+                      <div class="score-box" :aria-label="row.score || 'VS'">
+                        <template v-if="parsedScore(row)">
+                          <span class="score-num" :class="sideClass(row, 'team1')">{{ parsedScore(row)?.left }}</span>
+                          <span class="score-colon">:</span>
+                          <span class="score-num" :class="sideClass(row, 'team2')">{{ parsedScore(row)?.right }}</span>
+                        </template>
+                        <span v-else class="score-fallback">{{ row.score || "VS" }}</span>
+                      </div>
+
                       <span
-                        class="score-num"
-                        :class="scoreClass(row, 'team2')"
-                      >{{ parsedScore(row)?.right }}</span>
-                    </template>
-                    <span v-else class="score-fallback">{{ row.score || "VS" }}</span>
+                        class="team-name team-right"
+                        :class="sideClass(row, 'team2')"
+                        :title="row.team2"
+                      >{{ row.team2 }}</span>
+                    </div>
+
+                    <div class="fixture-meta">
+                      <span class="inline-clock" :title="formatMatchTime(row)">
+                        {{ formatMatchClock(row) }}
+                      </span>
+                      <span class="event-text" :title="row.event">{{ row.event || "—" }}</span>
+                      <span v-if="row.winner && !winnerSide(row)" class="winner-fallback">
+                        {{ t("main.import.matches_winner", { winner: row.winner }) }}
+                      </span>
+                      <button
+                        v-if="row.url"
+                        type="button"
+                        class="hltv-link"
+                        :title="t('main.import.matches_open')"
+                        @click="openMatch(row)"
+                      >
+                        <span>{{ t("main.import.matches_open") }}</span>
+                        <span aria-hidden="true">↗</span>
+                      </button>
+                    </div>
                   </div>
 
-                  <div
-                    class="team team-right"
-                    :class="teamClass(row, 'team2')"
-                    :title="row.team2"
-                  >
-                    <span
-                      v-if="winnerSide(row) === 'team2'"
-                      class="winner-pip"
-                      aria-hidden="true"
-                    />
-                    <span class="team-name">{{ row.team2 }}</span>
+                  <div class="match-action">
+                    <button
+                      type="button"
+                      class="import-btn"
+                      :class="importButtonClasses(row)"
+                      :disabled="state.importingID !== null || !row.demo_link"
+                      @click="importMatch(row)"
+                    >
+                      <span
+                        v-if="isImportingRow(row)"
+                        class="import-btn-fill"
+                        :class="importFillClasses()"
+                        :style="importFillStyle()"
+                        aria-hidden="true"
+                      />
+                      <span class="import-btn-content">
+                        <span v-if="isImportingRow(row)" class="btn-spinner" aria-hidden="true" />
+                        <span class="btn-label">{{ actionLabel(row) }}</span>
+                      </span>
+                    </button>
                   </div>
-                </div>
-
-                <div class="match-action">
-                  <n-button
-                    size="small"
-                    :type="row.demo_link ? 'primary' : 'default'"
-                    :secondary="state.importingID === row.match_id || !row.demo_link"
-                    class="action-btn"
-                    :loading="state.importingID === row.match_id"
-                    :disabled="state.importingID !== null || !row.demo_link"
-                    @click="importMatch(row)"
-                  >
-                    {{ actionLabel(row) }}
-                  </n-button>
-                  <div v-if="state.importingID === row.match_id" class="progress-wrap">
-                    <n-progress
-                      v-if="state.importStage === 'downloading' && state.percent !== null"
-                      type="line"
-                      :percentage="state.percent"
-                      :processing="true"
-                      :show-indicator="false"
-                      :height="3"
-                    />
-                    <div
-                      v-else
-                      class="indeterminate-bar"
-                      :class="{ 'is-extracting': state.importStage === 'extracting' }"
-                    />
-                  </div>
-                </div>
+                </article>
               </div>
-
-              <div v-if="row.winner && !winnerSide(row)" class="winner-fallback">
-                {{ t("main.import.matches_winner", { winner: row.winner }) }}
-              </div>
-            </article>
+            </section>
           </div>
         </div>
       </div>
@@ -191,9 +181,12 @@ import { backend } from "@/shared/backend";
 import { t } from "@/shared/i18n";
 import type { MatchItem } from "@/shared/types";
 import {
+  formatMatchClock,
   formatMatchTime,
+  groupMatchesByDate,
   parseMatchScore,
   resolveMatchWinnerSide,
+  type MatchDateGroup,
 } from "../composables/matchImportCore";
 import { useMatchesImport } from "../composables/useMatchesImport";
 
@@ -203,15 +196,26 @@ const { state, loadPage, refresh, importMatch } = useMatchesImport((paths: strin
 );
 const message = useMessage();
 
+const dateGroups = computed<MatchDateGroup[]>(() => groupMatchesByDate(state.rows));
+
 const pageSummary = computed(() =>
   state.totalPages > 0
-    ? t("main.import.matches_page_with_total", {
+    ? t("main.import.matches_page_short", {
         page: state.page,
         totalPages: state.totalPages,
-        total: state.total,
       })
-    : t("main.import.matches_page", { page: state.page, total: state.total }),
+    : t("main.import.matches_page_only", { page: state.page }),
 );
+
+function formatDateGroupLabel(group: MatchDateGroup): string {
+  if (group.kind === "today") {
+    return `${t("main.import.matches_date_today")} · ${group.shortDate}`;
+  }
+  if (group.kind === "yesterday") {
+    return `${t("main.import.matches_date_yesterday")} · ${group.shortDate}`;
+  }
+  return group.key === "unknown" ? "—" : group.key;
+}
 
 function previousPage() {
   void loadPage(state.page - 1);
@@ -229,21 +233,52 @@ function winnerSide(row: MatchItem) {
   return resolveMatchWinnerSide(row);
 }
 
-function teamClass(row: MatchItem, side: "team1" | "team2") {
+function sideClass(row: MatchItem, side: "team1" | "team2") {
   const winner = winnerSide(row);
   if (!winner) return "";
   return winner === side ? "is-winner" : "is-loser";
 }
 
-function scoreClass(row: MatchItem, side: "team1" | "team2") {
-  const winner = winnerSide(row);
-  if (!winner) return "";
-  return winner === side ? "is-winner" : "is-loser";
+function isImportingRow(row: MatchItem): boolean {
+  return state.importingID === row.match_id;
+}
+
+function cardClasses(row: MatchItem) {
+  return {
+    "is-importing": isImportingRow(row),
+    "is-extracting": isImportingRow(row) && state.importStage === "extracting",
+  };
+}
+
+function importButtonClasses(row: MatchItem) {
+  const importingThis = isImportingRow(row);
+  return {
+    "is-unavailable": !row.demo_link,
+    "is-active": importingThis,
+    "is-extracting": importingThis && state.importStage === "extracting",
+    "is-other-busy": !importingThis && state.importingID !== null && !!row.demo_link,
+  };
+}
+
+function importFillClasses() {
+  const determinate = state.importStage === "downloading" && state.percent !== null;
+  return {
+    "is-determinate": determinate,
+    "is-indeterminate": !determinate,
+    "is-extracting": state.importStage === "extracting",
+  };
+}
+
+function importFillStyle(): Record<string, string> | undefined {
+  if (state.importStage === "downloading" && state.percent !== null) {
+    return { width: `${Math.max(4, state.percent)}%` };
+  }
+  return undefined;
 }
 
 function actionLabel(row: MatchItem): string {
   if (!row.demo_link) return t("main.import.matches_unavailable");
-  if (state.importingID !== row.match_id) return t("main.import.matches_import");
+  if (!isImportingRow(row)) return t("main.import.matches_import");
   switch (state.importStage) {
     case "resolving":
       return t("main.import.matches_stage_resolving");
@@ -280,27 +315,6 @@ const BackIcon = {
         "stroke-linejoin": "round",
       },
       [h("polyline", { points: "15 18 9 12 15 6" })],
-    ),
-};
-
-const ExternalLinkIcon = {
-  render: () =>
-    h(
-      "svg",
-      {
-        xmlns: "http://www.w3.org/2000/svg",
-        viewBox: "0 0 24 24",
-        fill: "none",
-        stroke: "currentColor",
-        "stroke-width": "2",
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round",
-      },
-      [
-        h("path", { d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" }),
-        h("polyline", { points: "15 3 21 3 21 9" }),
-        h("line", { x1: "10", y1: "14", x2: "21", y2: "3" }),
-      ],
     ),
 };
 </script>
@@ -347,6 +361,12 @@ const ExternalLinkIcon = {
   font-weight: 600;
 }
 
+.total-count {
+  font-size: 12px;
+  color: #7c8a81;
+  font-variant-numeric: tabular-nums;
+}
+
 .header-actions {
   display: inline-flex;
   align-items: center;
@@ -388,151 +408,114 @@ const ExternalLinkIcon = {
   pointer-events: none;
 }
 
+.date-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 2px;
+}
+
+.date-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.date-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 2px 0;
+}
+
+.date-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8c9a91;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.date-label.is-today {
+  color: #54d694;
+}
+
+.date-line {
+  flex: 1;
+  height: 1px;
+  background: #272f2a;
+}
+
+.date-count {
+  font-size: 11px;
+  color: #6d7b72;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .match-cards {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .match-card {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px 13px 11px;
-  border-radius: 10px;
-  border: 1px solid #29322c;
-  background: linear-gradient(180deg, #1d221f 0%, #171b18 100%);
-  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #2a322d;
+  background: #1b1f1d;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .match-card:hover {
-  border-color: #3a4940;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+  border-color: #3a463f;
+  background: #1e2320;
 }
 
 .match-card.is-importing {
-  border-color: rgba(47, 181, 114, 0.58);
-  background: linear-gradient(180deg, rgba(47, 181, 114, 0.08) 0%, #171b18 100%);
+  border-color: rgba(47, 181, 114, 0.55);
 }
 
-.card-top {
+.match-card.is-extracting {
+  border-color: rgba(229, 169, 60, 0.55);
+}
+
+.time-rail {
+  flex: 0 0 auto;
+  min-width: 52px;
+  padding-right: 12px;
+  border-right: 1px solid #29312c;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
-  padding-bottom: 7px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  justify-content: center;
 }
 
-.event-group {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  flex: 1;
-}
-
-.event-dot {
-  flex: 0 0 6px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #2fb572;
-  opacity: 0.85;
-}
-
-.event-name {
-  font-size: 12px;
-  font-weight: 500;
-  color: #b7c4bb;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.top-meta {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.match-time {
-  font-size: 11.5px;
-  color: #839188;
+.time-clock {
+  font-size: 13px;
+  font-weight: 600;
+  color: #8f9e95;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
   white-space: nowrap;
+  line-height: 1;
 }
 
-.hltv-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 1px 6px;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  background: transparent;
-  color: #86998d;
-  font-size: 11.5px;
-  font-family: inherit;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.hltv-link:hover {
-  color: #5ee09e;
-  background: rgba(47, 181, 114, 0.1);
-  border-color: rgba(47, 181, 114, 0.25);
-}
-
-.card-main {
-  display: flex;
-  align-items: center;
-  gap: 14px;
+.fixture-stage {
+  flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
 .scoreboard {
-  flex: 1;
-  min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
-}
-
-.team {
-  display: flex;
-  align-items: center;
-  gap: 7px;
+  gap: 10px;
   min-width: 0;
-  font-size: 14.5px;
-  font-weight: 600;
-  line-height: 1.25;
-  color: #dfe7e1;
-}
-
-.team-left {
-  justify-content: flex-end;
-  text-align: right;
-}
-
-.team-right {
-  justify-content: flex-start;
-  text-align: left;
-}
-
-.team.is-winner {
-  color: #f4f8f5;
-  font-weight: 700;
-}
-
-.team.is-loser {
-  color: #849289;
-  font-weight: 500;
 }
 
 .team-name {
@@ -540,119 +523,281 @@ const ExternalLinkIcon = {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #dfe7e1;
 }
 
-.winner-pip {
-  flex: 0 0 5px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #38d387;
-  box-shadow: 0 0 6px rgba(56, 211, 135, 0.6);
+.team-left {
+  text-align: right;
 }
 
-.score-pill {
+.team-right {
+  text-align: left;
+}
+
+.team-name.is-winner {
+  color: #f3f7f4;
+  font-weight: 700;
+}
+
+.team-name.is-loser {
+  color: #7d8b82;
+  font-weight: 500;
+}
+
+.score-box {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-width: 68px;
-  padding: 4px 12px;
-  border-radius: 8px;
-  background: #111513;
-  border: 1px solid #29332d;
+  gap: 5px;
+  min-width: 58px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: #131715;
+  border: 1px solid #28312c;
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
 }
 
 .score-num {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
-  color: #e6eee8;
+  line-height: 1;
+  color: #e4ede7;
 }
 
 .score-num.is-winner {
-  color: #46df93;
+  color: #46d98e;
 }
 
 .score-num.is-loser {
-  color: #7c8a81;
+  color: #738178;
 }
 
-.score-sep {
-  font-size: 13px;
+.score-colon {
+  font-size: 12px;
   font-weight: 600;
-  color: #4a574f;
+  color: #4b5850;
+  line-height: 1;
 }
 
 .score-fallback {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: #97a49c;
+  color: #93a198;
   white-space: nowrap;
 }
 
-.match-action {
-  flex: 0 0 128px;
+.fixture-meta {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: #7f8d84;
 }
 
-.action-btn {
-  width: 100%;
+.inline-clock {
+  display: none;
+  flex-shrink: 0;
+  font-weight: 600;
+  color: #8f9e95;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.progress-wrap {
-  width: 100%;
-  height: 3px;
-}
-
-.indeterminate-bar {
-  position: relative;
-  width: 100%;
-  height: 3px;
-  border-radius: 999px;
-  background: rgba(47, 181, 114, 0.16);
+.event-text {
+  min-width: 0;
   overflow: hidden;
-}
-
-.indeterminate-bar::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  width: 42%;
-  border-radius: 999px;
-  background: #2fb572;
-  animation: match-indeterminate 1.2s ease-in-out infinite;
-}
-
-.indeterminate-bar.is-extracting {
-  background: rgba(229, 169, 60, 0.18);
-}
-
-.indeterminate-bar.is-extracting::after {
-  background: #e5a93c;
-}
-
-@keyframes match-indeterminate {
-  0% {
-    transform: translateX(-110%);
-  }
-  100% {
-    transform: translateX(260%);
-  }
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .winner-fallback {
-  font-size: 11px;
-  color: #88968d;
+  flex-shrink: 0;
+  color: #6bc694;
+}
+
+.hltv-link {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #7e9286;
+  font-size: 11.5px;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.hltv-link:hover {
+  color: #55d996;
+  background: rgba(47, 181, 114, 0.1);
+}
+
+.match-action {
+  flex: 0 0 112px;
+  display: flex;
+  align-items: center;
+}
+
+.import-btn {
+  position: relative;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(47, 181, 114, 0.35);
+  background: rgba(47, 181, 114, 0.1);
+  color: #5fdc9b;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.match-card:hover .import-btn:not(:disabled) {
+  background: rgba(47, 181, 114, 0.16);
+  border-color: rgba(47, 181, 114, 0.52);
+  color: #78e9ae;
+}
+
+.import-btn:hover:not(:disabled) {
+  background: #2fb572 !important;
+  border-color: #2fb572 !important;
+  color: #0e1712 !important;
+}
+
+.import-btn:active:not(:disabled) {
+  background: #25985e !important;
+  border-color: #25985e !important;
+}
+
+.import-btn:focus-visible {
+  outline: 2px solid #2fb572;
+  outline-offset: 1px;
+}
+
+.import-btn.is-unavailable {
+  border-color: #2a312d;
+  background: rgba(255, 255, 255, 0.03);
+  color: #66736b;
+  cursor: not-allowed;
+}
+
+.import-btn.is-other-busy {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.import-btn.is-active {
+  cursor: default;
+  background: #131815;
+  border-color: rgba(47, 181, 114, 0.58);
+  color: #edf3ef;
+}
+
+.import-btn.is-active.is-extracting {
+  border-color: rgba(229, 169, 60, 0.58);
+  color: #f3cf7c;
+}
+
+.import-btn-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.import-btn-fill.is-determinate {
+  background: rgba(47, 181, 114, 0.36);
+  border-right: 1px solid rgba(94, 240, 165, 0.65);
+  transition: width 0.2s ease-out;
+}
+
+.import-btn-fill.is-indeterminate {
+  width: 46%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(47, 181, 114, 0.32) 50%,
+    transparent 100%
+  );
+  animation: btn-fill-sweep 1.3s ease-in-out infinite;
+}
+
+.import-btn-fill.is-indeterminate.is-extracting {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(229, 169, 60, 0.32) 50%,
+    transparent 100%
+  );
+}
+
+@keyframes btn-fill-sweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(240%);
+  }
+}
+
+.import-btn-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.btn-spinner {
+  flex: 0 0 11px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.8px solid currentColor;
+  border-right-color: transparent;
+  animation: btn-spin 0.75s linear infinite;
+}
+
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .empty-state {
   height: 100%;
-  min-height: 140px;
+  min-height: 160px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -674,21 +819,37 @@ const ExternalLinkIcon = {
 
 .page-summary {
   font-size: 12px;
-  color: #8e9c93;
+  color: #8f9d94;
   font-variant-numeric: tabular-nums;
 }
 
-@container (max-width: 470px) {
-  .card-top {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
+@container (max-width: 500px) {
+  .time-rail {
+    display: none;
   }
 
-  .card-main {
+  .inline-clock {
+    display: inline;
+  }
+
+  .match-card {
+    gap: 10px;
+    padding: 9px 10px;
+  }
+
+  .team-name {
+    font-size: 13.5px;
+  }
+
+  .match-action {
+    flex: 0 0 104px;
+  }
+}
+
+@container (max-width: 400px) {
+  .match-card {
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
   }
 
   .match-action {

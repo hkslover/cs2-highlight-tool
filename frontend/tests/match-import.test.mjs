@@ -5,7 +5,9 @@ import {
   createMatchImportCore,
   createMatchImportState,
   createMatchListCache,
+  formatMatchClock,
   formatMatchTime,
+  groupMatchesByDate,
   parseMatchScore,
   resolveMatchWinnerSide,
 } from "../node_modules/.cache/cs2-highlight-tool-backend-tests/features/import/composables/matchImportCore.js";
@@ -198,6 +200,8 @@ test("formats match time, parses scores, and resolves winner sides cleanly", () 
   const formatted = formatMatchTime({ match_time: "2026-12-04T14:20:00Z", match_date: "2026-12-04" });
   assert.match(formatted, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
   assert.equal(formatMatchTime({ match_time: "invalid", match_date: "2026-12-04" }), "2026-12-04");
+  assert.match(formatMatchClock({ match_time: "2026-12-04T14:20:00Z", match_date: "2026-12-04" }), /^\d{2}:\d{2}$/);
+  assert.equal(formatMatchClock({ match_time: "invalid", match_date: "2026-12-04" }), "--:--");
 
   assert.deepEqual(parseMatchScore("2 - 0"), { left: "2", right: "0" });
   assert.deepEqual(parseMatchScore("13:9"), { left: "13", right: "9" });
@@ -207,4 +211,25 @@ test("formats match time, parses scores, and resolves winner sides cleanly", () 
   assert.equal(resolveMatchWinnerSide({ team1: "NAVI", team2: "FaZe", winner: "FaZe", score: "1 - 2" }), "team2");
   assert.equal(resolveMatchWinnerSide({ team1: "NAVI", team2: "FaZe", winner: "", score: "13 - 7" }), "team1");
   assert.equal(resolveMatchWinnerSide({ team1: "NAVI", team2: "FaZe", winner: "", score: "1 - 1" }), null);
+});
+
+test("groups matches by local date with today/yesterday labels", () => {
+  const now = new Date(2026, 11, 5, 15, 0, 0);
+  const todayISO = new Date(2026, 11, 5, 11, 30, 0).toISOString();
+  const yesterdayISO = new Date(2026, 11, 4, 21, 15, 0).toISOString();
+  const olderISO = new Date(2026, 11, 2, 18, 0, 0).toISOString();
+  const groups = groupMatchesByDate([
+    { ...row, match_id: 1, match_time: todayISO },
+    { ...row, match_id: 2, match_time: todayISO },
+    { ...row, match_id: 3, match_time: yesterdayISO },
+    { ...row, match_id: 4, match_time: olderISO },
+  ], now);
+  assert.equal(groups.length, 3);
+  assert.equal(groups[0].kind, "today");
+  assert.equal(groups[0].shortDate, "12-05");
+  assert.equal(groups[0].rows.length, 2);
+  assert.equal(groups[1].kind, "yesterday");
+  assert.equal(groups[1].shortDate, "12-04");
+  assert.equal(groups[2].kind, "date");
+  assert.equal(groups[2].key, "2026-12-02");
 });

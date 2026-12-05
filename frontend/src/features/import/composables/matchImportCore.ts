@@ -65,12 +65,59 @@ function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
+function localDateKey(date: Date): string {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
 export function formatMatchTime(row: Pick<MatchItem, "match_time" | "match_date">): string {
   const date = new Date(row.match_time);
   if (!Number.isFinite(date.getTime())) {
     return row.match_date || "";
   }
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  return `${localDateKey(date)} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+export function formatMatchClock(row: Pick<MatchItem, "match_time" | "match_date">): string {
+  const date = new Date(row.match_time);
+  if (!Number.isFinite(date.getTime())) {
+    return "--:--";
+  }
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+export interface MatchDateGroup {
+  key: string;
+  kind: "today" | "yesterday" | "date";
+  shortDate: string;
+  rows: MatchItem[];
+}
+
+export function groupMatchesByDate(rows: MatchItem[], now: Date = new Date()): MatchDateGroup[] {
+  const todayKey = localDateKey(now);
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const yesterdayKey = localDateKey(yesterday);
+  const groups = new Map<string, MatchDateGroup>();
+
+  for (const row of rows) {
+    const parsed = new Date(row.match_time);
+    const valid = Number.isFinite(parsed.getTime());
+    const key = valid ? localDateKey(parsed) : (row.match_date || "").trim() || "unknown";
+    let group = groups.get(key);
+    if (!group) {
+      let kind: MatchDateGroup["kind"] = "date";
+      if (key === todayKey) kind = "today";
+      else if (key === yesterdayKey) kind = "yesterday";
+      const shortDate = valid
+        ? `${pad2(parsed.getMonth() + 1)}-${pad2(parsed.getDate())}`
+        : key === "unknown"
+          ? "—"
+          : key;
+      group = { key, kind, shortDate, rows: [] };
+      groups.set(key, group);
+    }
+    group.rows.push(row);
+  }
+  return [...groups.values()];
 }
 
 export function parseMatchScore(score: string): { left: string; right: string } | null {
