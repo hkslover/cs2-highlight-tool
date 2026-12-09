@@ -4,6 +4,7 @@ import { t } from "@/shared/i18n";
 import { EventsOn } from "../../../../wailsjs/runtime/runtime";
 import type { ProgressMessage, WanmeiMatchItem, WanmeiMatchListResult } from "@/shared/types";
 import { backend } from "@/shared/backend";
+import { normalizeWanmeiMatchID } from "./wanmeiMatchID";
 
 const wanmeiProgressPrefix = "wanmei_import_";
 
@@ -115,17 +116,9 @@ export function useWanmeiImport(onDemosSelected?: (paths: string[]) => void) {
   }
 
   function normalizeMatchIDKey(matchID: string): string {
-    const raw = String(matchID || "").trim();
-    if (!raw) return "";
-    const prefixed = /^pvp@(\d{8,})$/i.exec(raw);
-    if (prefixed) return prefixed[1];
-    const direct = /^(\d{8,})$/.exec(raw);
-    if (direct) return direct[1];
-    const fromURL = /\/(\d{8,})_0\.dem(?:$|\?)/i.exec(raw);
-    if (fromURL) return fromURL[1];
-    const all = raw.match(/\d{8,}/g);
-    if (all && all.length > 0) return all[0];
-    return raw.toLowerCase();
+    // Same rule as the backend (basename wins over directory segments), so
+    // inline progress keys match the backend's component IDs.
+    return normalizeWanmeiMatchID(matchID);
   }
 
   function wanmeiMatchKey(item: WanmeiMatchItem): string {

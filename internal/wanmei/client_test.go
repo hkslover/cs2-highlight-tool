@@ -41,6 +41,7 @@ func TestExtractNumericMatchID(t *testing.T) {
 		{name: "raw number", input: "9208138716569380236", want: "9208138716569380236"},
 		{name: "prefixed match id", input: "PVP@9208138716569380236", want: "9208138716569380236"},
 		{name: "download path", input: "https://pwaweblogin.wmpvp.com/csgo/demo/9208138716569380236_0.dem", want: "9208138716569380236"},
+		{name: "download path with date directory", input: "https://example.com/20261209/9208138716569380236.zip", want: "9208138716569380236"},
 		{name: "invalid", input: "PVP@abc", wantErr: true},
 	}
 

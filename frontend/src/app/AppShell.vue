@@ -41,6 +41,11 @@ import { resetEditDomainForWorkspace } from "@/domains/edit";
 import { resetDebugSessionForWorkspace, resetDebugSettingsForWorkspace } from "@/domains/debug";
 import { resetEditSequenceDurationCache } from "@/features/edit/composables/useEditSequenceActions";
 import { resetMatchesListCacheForWorkspace } from "@/features/import/composables/useMatchesImport";
+import {
+  applyDownloadProgress,
+  isDemoDownloadComponentId,
+  resetDownloadsForWorkspace,
+} from "@/domains/downloads";
 import { preloadAds } from "@/features/ads/composables/useAdsPreload";
 
 const themeOverrides: GlobalThemeOverrides = {
@@ -162,6 +167,7 @@ function applyState(next: StartupState) {
     resetEditDomainForWorkspace();
     resetEditSequenceDurationCache();
     resetMatchesListCacheForWorkspace();
+    resetDownloadsForWorkspace();
     resetDebugSessionForWorkspace();
     resetDebugSettingsForWorkspace();
   } else if (previousMode === "workspace_init" && next.mode !== "workspace_init") {
@@ -190,6 +196,14 @@ onMounted(async () => {
 
   EventsOn("download_progress", (next: ProgressMessage) => {
     if (!next.component_id) return;
+    // Route each event to exactly one consumer: demo imports go to the
+    // always-visible download tray and stop there — the startup wizard's
+    // progressMap must not retain import rows (and their terminal errors)
+    // after the tray has pruned them.
+    if (isDemoDownloadComponentId(next.component_id)) {
+      applyDownloadProgress(next);
+      return;
+    }
     const safePercent = Number.isFinite(next.percent)
       ? Math.max(0, Math.min(100, next.percent))
       : 0;

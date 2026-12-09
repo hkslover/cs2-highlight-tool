@@ -69,6 +69,7 @@
               </div>
             </div>
           </n-popover>
+          <DownloadTray />
           <button class="history-btn" :title="t('topbar.history')" @click="openHistoryDrawer">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.5" />
@@ -162,6 +163,7 @@ import { useDebugSettings } from "@/shared/state/useDebugSettings";
 import { useGameInfoHealth } from "@/app/composables/useGameInfoHealth";
 import SettingsPanel from "@/features/settings/components/SettingsPanel.vue";
 import ProduceHistoryDropdown from "@/app/components/ProduceHistoryDropdown.vue";
+import DownloadTray from "@/app/components/DownloadTray.vue";
 import { OPEN_PRODUCE_HISTORY_EVENT } from "@/shared/events";
 
 const { locale, setLocale, t } = useI18n();

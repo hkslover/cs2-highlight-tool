@@ -89,4 +89,11 @@ export interface ProgressMessage {
  percent: number;
  indeterminate: boolean;
  stage?: string;
+ // Terminal demo-import event (see envsetup.ProgressMessage): the backend
+ // emits it once the real import task returned; `error` non-empty = failed.
+ finished?: boolean;
+ error?: string;
+ // Scopes the event to one caller's pre-download phase (Steam address
+ // resolution); absent on shared-download events.
+ request_id?: string;
 }

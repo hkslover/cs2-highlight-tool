@@ -10,7 +10,7 @@
 - 路由入口为 `src/app/router.ts`，使用 hash 模式。导入、片段、制作三步骤为 `/import`、`/clips`、`/produce`；另有 `/edit`、`/settings`。
 - `/debug` 是调试工作台路由，仅在品牌点击 10 次激活 debug（`useDebugSettings().debugEnabled`）后可用：导航第五步与 `MainApp.vue` 的步骤映射同步条件渲染，未激活时 hash 直接访问 `/debug` 会被重定向到 `/import`。
 - `/import` 是导入方式入口，子路由为 `/import/wanmei`、`/import/5e`、`/import/steam`、`/import/matches`；本地文件选择由入口按钮触发，不增加文件导入子路由。`ImportPage.vue` 通过嵌套 router-view 渲染子页面。
-- Steam 官方匹配页（`features/import/pages/SteamImport.vue` + `useSteamImport.ts`）只消费后端 `SteamMatchListResult.status` 状态枚举（不按文案猜状态），列表无分页；手动输入支持分享码或比赛 ID，分享码可导入不在列表中的比赛。`demo_available=false` 的行禁用导入；下载进度复用 `download_progress`（`steam_import_` 前缀），分享码手动导入因前端不知道解析后的比赛 ID，只显示不确定进度。
+- Steam 官方匹配页（`features/import/pages/SteamImport.vue` + `useSteamImport.ts`）只消费后端 `SteamMatchListResult.status` 状态枚举（不按文案猜状态），列表无分页；手动输入支持分享码或比赛 ID，分享码可导入不在列表中的比赛。`demo_available=false` 的行禁用导入；下载进度复用 `download_progress`（`steam_import_` 前缀），分享码解析出的比赛 ID 由后端事件的 `component_id` 天然携带，页面内联进度与 Topbar 托盘都按该 ID 消费，不需要前端占位认领或串行闸门。
 - 比赛页（`features/import/pages/MatchesImport.vue`、`useMatchesImport.ts`、可注入的 `matchImportCore.ts`）消费 `ListMatches` 的 10 条分页结果，显示队伍/比分/赛事/本地时间/胜方；已成功加载的分页由模块级缓存保留，再次进入或翻回已缓存页直接复用缓存不重发请求，仅点击刷新或工作目录切换（`resetMatchesListCacheForWorkspace`）清空缓存重拉。导入请求冻结行内 `match_id/demo_link/url` 并调用 `ImportMatch`，将返回的全部 Demo 路径一次 `demos-selected` 交给共享 Demo 领域，不只导入首个文件。进度只消费匹配 `match_import_<matchID>` 的事件并按 `stage`（`resolving|downloading|extracting`）展示真实阶段；卸载移除订阅并使旧列表/导入成功、错误和 finally 写入失效，不取消工作目录级下载，重入可重新导入缓存。下载/解压错误（含 HLTV 403 验证）保持可见，不误报成功。
 - 工作目录初始化与启动向导由应用状态控制，不能擅自改成与后端 mode 冲突的本地阶段。
 - 优先使用 `@/` 引用 `src/**`，减少深层相对路径。
@@ -53,6 +53,7 @@
 - `PreviewFullRoundPOV` 的 segments 为空时显示空态并阻止生成，不能为零击杀玩家伪造可录制回合。
 - 制作状态消费对应快照和事件，名称见根文件；历史 `history_type/source_label` 保持向后兼容，缺省按 `produce_clip` 处理。普通击杀片段的完成状态按 Demo、kill ID、明确 killer/victim 角色和实际 spec mode 区分；仅成功 `produce_clip` 历史参与，整局 POV、编辑历史和未知视角不阻断补录，待制作投影不得改写原选择。
 - 制作按钮、设置页清理按钮使用 `src/shared/state/useWorkActivity.ts` 和 `GetWorkActivity` 的状态；未加载或查询失败时禁用。制作忙碌包含收尾，不能仅看录制是否结束。
+- 下载托盘（`src/domains/downloads/` + `DownloadTray.vue`，按钮常驻）只消费导入前缀的 `download_progress`，按 `component_id` 建行；`AppShell` 分流后直接结束，启动进度不进托盘。后端对每次真实尝试发开始+`finished`（含缓存命中，`error` 非空为失败）；Steam 查址事件带 `request_id` 只写调用方行，共享行由协调任务独占。开始复活旧行刷新计时，迟到脉冲/重复终态忽略；角标与「下载中」摘要只计 `downloading` 行，其余活跃阶段显示「处理中」。无 `stage`/无长度仍按下载中显示、`indeterminate` 只定样式；切工作目录清空任务表。页内归一化 `fiveeMatchID.ts`/`wanmeiMatchID.ts` 须与后端解析一致，托盘不依赖它。
 - debug DLL override 仅在 debug 设置组展示，以 Get/Pick/Clear 接口返回值为事实来源，不写前端持久化状态；`debug.keep_intermediate_files` 仅随本次批量启动请求传递。
 - 剪辑通过 `ProbeClipDuration` / `ConcatEditClips` 和 `compose_progress` 协作；不得继续使用源码已移除的工程保存、素材自动匹配等接口。
 - 前端本地事件复用 `src/shared/events.ts` 常量；不要与后端 Wails 事件混淆。订阅与组件/composable 生命周期配对清理。
