@@ -4,11 +4,9 @@
     trigger="click"
     placement="bottom-end"
     :show-arrow="true"
-    :disabled="!hasTasks"
   >
     <template #trigger>
       <button
-        v-show="hasTasks"
         class="download-btn"
         :class="{ 'has-running': transferringCount > 0 }"
         :title="t('download_tray.entry')"
@@ -34,7 +32,8 @@
       </header>
 
       <div v-if="!hasTasks" class="tray-empty">
-        {{ t("download_tray.empty") }}
+        <p>{{ t("download_tray.empty") }}</p>
+        <p class="tray-empty-hint">{{ t("download_tray.hint_idle") }}</p>
       </div>
       <div v-else class="tray-list">
         <article v-for="task in tasks" :key="task.rowId" class="tray-item">
@@ -56,7 +55,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useDownloads, type DownloadPlatform, type DownloadTask } from "@/domains/downloads";
 import { useI18n } from "@/shared/i18n";
 
@@ -69,6 +68,7 @@ let pruneTimer: ReturnType<typeof setInterval> | undefined;
 const hasTasks = computed(() => tasks.value.length > 0);
 
 const summaryText = computed(() => {
+  if (!hasTasks.value) return "";
   if (summary.value.transferring > 0) {
     return t("download_tray.summary_running", { count: summary.value.transferring });
   }
@@ -140,12 +140,6 @@ function fillStyle(task: DownloadTask): Record<string, string> | undefined {
   if (task.percent === null || task.stage !== "downloading") return undefined;
   return { width: `${Math.max(4, Math.min(100, task.percent))}%` };
 }
-
-// The tray disappears with its last task, so a panel left open over an empty
-// list would look broken; close it as soon as the list empties.
-watch(hasTasks, (value: boolean) => {
-  if (!value) panelOpen.value = false;
-});
 
 onMounted(() => {
   pruneTimer = setInterval(() => pruneFinishedDownloads(), 1000);
@@ -236,6 +230,16 @@ onBeforeUnmount(() => {
   color: #8d9890;
   font-size: 12px;
   text-align: center;
+}
+
+.tray-empty p {
+  margin: 0;
+}
+
+.tray-empty-hint {
+  margin-top: 6px !important;
+  color: #6d776f;
+  font-size: 11.5px;
 }
 
 .tray-list {
