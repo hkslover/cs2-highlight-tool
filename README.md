@@ -22,7 +22,6 @@
 - [核心功能](#features)
 - [我是用户](#quickstart)
 - [我是开发者](#dev)
-- [广告](#ads)
 - [特别鸣谢](#thanks)
 
 
