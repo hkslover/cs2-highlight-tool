@@ -76,9 +76,12 @@ func (a *App) ImportFiveEMatch(matchID string) ([]string, error) {
 		workCtx,
 		platformImportKey{platform: platformImportFiveE, matchID: downloadMatchID},
 		func(runCtx context.Context) (string, error) {
-			return fivee.ImportDemoContext(runCtx, downloadMatchID, cacheRoot, func(active bool, percent float64, indeterminate bool) {
+			a.emitImportDownloadStarted(progressID, "preparing", "")
+			path, err := fivee.ImportDemoContext(runCtx, downloadMatchID, cacheRoot, func(active bool, percent float64, indeterminate bool) {
 				a.emitFiveEDownloadProgress(progressID, active, percent, indeterminate)
 			})
+			a.emitImportDownloadFinished(progressID, "", err)
+			return path, err
 		},
 	)
 	if err != nil {

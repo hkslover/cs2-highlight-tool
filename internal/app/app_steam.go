@@ -2,10 +2,14 @@ package app
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"cs2-highlight-tool-v2/internal/config"
 	"cs2-highlight-tool-v2/internal/envsetup"
@@ -117,6 +121,18 @@ func (a *App) ListSteamRecentMatches() (*steam.MatchListResult, error) {
 	return result, nil
 }
 
+var steamResolveSeq atomic.Uint64
+
+// newSteamResolveRequestID mints the per-caller identifier that scopes the
+// Steam resolution-phase progress events to that caller's own tray row.
+func newSteamResolveRequestID() string {
+	var buf [16]byte
+	if _, err := rand.Read(buf[:]); err == nil {
+		return hex.EncodeToString(buf[:])
+	}
+	return fmt.Sprintf("resolve-%d-%d", time.Now().UnixNano(), steamResolveSeq.Add(1))
+}
+
 // ImportSteamMatch downloads one official match demo and returns its managed
 // path. The demo URL comes from the last list response when available;
 // otherwise a share code is resolved through the Game Coordinator.
@@ -138,23 +154,44 @@ func (a *App) ImportSteamMatch(request SteamImportRequest) ([]string, error) {
 	}
 	defer releaseFiles()
 
-	demoURL, err := a.resolveSteamDemoURL(workCtx, ref)
-	if err != nil {
-		return nil, err
-	}
-
 	cacheRoot := filepath.Join(dataDir, "demo", "steam", ref.MatchID)
 	progressID := steam.ProgressComponentID(ref.MatchID)
+	key := platformImportKey{platform: platformImportSteam, matchID: ref.MatchID}
+	coordinator := a.importCoordinator()
 
-	stablePath, _, err := a.importCoordinator().do(
+	// Phase 1: resolve the demo URL with this caller's own input. Callers
+	// must not merge before this point — an ID-only caller's snapshot miss
+	// would otherwise fail a share-code caller that could have queried the
+	// Game Coordinator itself (however many ID-only tasks it joins). These
+	// events carry this caller's request ID, so they only ever touch its
+	// own resolution row in the tray: a late resolve failure cannot close a
+	// shared download row another caller owns, and a late joiner's
+	// "preparing" cannot reset that row's progress. Resolve success ends
+	// the resolution row (the frontend drops it); the shared download row
+	// is exclusively owned by the phase-2 coordinator task below.
+	resolveRequestID := newSteamResolveRequestID()
+	a.emitImportDownloadStarted(progressID, "preparing", resolveRequestID)
+	demoURL, err := a.resolveSteamDemoURL(workCtx, ref)
+	if err != nil {
+		a.emitImportDownloadFinished(progressID, resolveRequestID, err)
+		return nil, err
+	}
+	a.emitImportDownloadFinished(progressID, resolveRequestID, nil)
+
+	// Phase 2: the download/commit itself is shared by match ID. The leader
+	// downloads from the URL it resolved; waiters reuse its result.
+	stablePath, _, err := coordinator.do(
 		workCtx,
 		workCtx,
-		platformImportKey{platform: platformImportSteam, matchID: ref.MatchID},
+		key,
 		func(runCtx context.Context) (string, error) {
-			return steam.ImportDemoContext(runCtx, demoURL, ref.MatchID, cacheRoot,
+			a.emitImportDownloadStarted(progressID, "preparing", "")
+			path, runErr := steam.ImportDemoContext(runCtx, demoURL, ref.MatchID, cacheRoot,
 				func(active bool, percent float64, indeterminate bool) {
 					a.emitSteamDownloadProgress(progressID, active, percent, indeterminate)
 				})
+			a.emitImportDownloadFinished(progressID, "", runErr)
+			return path, runErr
 		},
 	)
 	if err != nil {

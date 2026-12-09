@@ -4,6 +4,7 @@ import { t } from "@/shared/i18n";
 import { EventsOn } from "../../../../wailsjs/runtime/runtime";
 import type { FiveEMatchItem, FiveEMatchListResult, ProgressMessage } from "@/shared/types";
 import { backend } from "@/shared/backend";
+import { normalizeFiveEMatchID } from "./fiveeMatchID";
 
 const fiveEProgressPrefix = "fivee_import_";
 
@@ -74,11 +75,9 @@ export function useFiveEImport(onDemosSelected?: (paths: string[]) => void) {
   }
 
   function normalizeMatchIDKey(matchID: string): string {
-    const raw = String(matchID || "").trim();
-    if (!raw) return "";
-    const matched = /g\d+(?:-[a-z0-9]+)+/i.exec(raw);
-    if (matched) return matched[0].toLowerCase();
-    return raw.toLowerCase();
+    // Same rule as the backend, so the tray row and the progress event share
+    // one ID even when a pasted URL contains several IDs.
+    return normalizeFiveEMatchID(matchID);
   }
 
   function fiveEMatchKey(item: FiveEMatchItem): string {

@@ -40,7 +40,8 @@ func (a *App) ImportMatch(request matches.ImportRequest) ([]string, error) {
 	paths, _, err := a.importCoordinator().doPaths(ctx, ctx,
 		platformImportKey{platform: platformImportMatches, matchID: id},
 		func(runCtx context.Context) ([]string, error) {
-			return matches.NewClient().ImportWithStage(runCtx, request, dataDir, func(stage string, active bool, percent float64, indeterminate bool) {
+			a.emitImportDownloadStarted(matches.ProgressPrefix+id, matches.StageResolving, "")
+			paths, err := matches.NewClient().ImportWithStage(runCtx, request, dataDir, func(stage string, active bool, percent float64, indeterminate bool) {
 				if a.ctx == nil || runCtx.Err() != nil {
 					return
 				}
@@ -50,6 +51,8 @@ func (a *App) ImportMatch(request matches.ImportRequest) ([]string, error) {
 					Stage: stage,
 				})
 			})
+			a.emitImportDownloadFinished(matches.ProgressPrefix+id, "", err)
+			return paths, err
 		})
 	return paths, err
 }

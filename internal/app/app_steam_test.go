@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"time"
 	"testing"
 
 	"cs2-highlight-tool-v2/internal/config"
@@ -86,6 +87,47 @@ func TestImportSteamMatchRejectsUnknownMatchWithoutShareCode(t *testing.T) {
 	}
 	if got := err.Error(); got != "未找到该比赛，请先刷新列表，或粘贴比赛分享码后重试" {
 		t.Fatalf("error = %q", got)
+	}
+}
+
+// Regression: resolution must stay per-caller. ID-only callers whose
+// snapshot lookup misses fail with their own error, but they must never
+// consume a share-code caller's attempt — however many ID-only tasks the
+// share-code call joins, it still resolves with its own share code (here
+// that Game Coordinator attempt fails without a Steam client, but with its
+// own error, not the snapshot miss). The snapshot mutex detains every
+// caller inside its per-caller lookup until all are in flight.
+func TestImportSteamMatchShareCallerResolvesWithOwnShareCode(t *testing.T) {
+	app := newTestAppInTempDir(t)
+	const matchID = "3668142292599833094" // decoded from the share code below
+	const shareCode = "CSGO-3MD4K-ShNFS-p3t6a-dxQJH-f9hWA"
+	const miss = "未找到该比赛，请先刷新列表，或粘贴比赛分享码后重试"
+
+	snapshot := app.steamSnapshot()
+	snapshot.mu.Lock()
+	idErrs := make(chan error, 3)
+	for range 3 {
+		go func() {
+			_, err := app.ImportSteamMatch(SteamImportRequest{MatchID: matchID})
+			idErrs <- err
+		}()
+	}
+	shareErr := make(chan error, 1)
+	go func() {
+		_, err := app.ImportSteamMatch(SteamImportRequest{ShareCode: shareCode})
+		shareErr <- err
+	}()
+	// Let every goroutine reach its snapshot lookup, then release them all.
+	time.Sleep(100 * time.Millisecond)
+	snapshot.mu.Unlock()
+
+	for range 3 {
+		if err := <-idErrs; err == nil || err.Error() != miss {
+			t.Fatalf("ID-only error = %v, want snapshot miss %q", err, miss)
+		}
+	}
+	if err := <-shareErr; err != nil && err.Error() == miss {
+		t.Fatalf("share-code caller reused an ID-only resolve failure without its own lookup: %v", err)
 	}
 }
 

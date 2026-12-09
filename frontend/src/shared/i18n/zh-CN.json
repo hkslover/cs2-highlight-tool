@@ -714,5 +714,27 @@
   "changelog": {
     "title": "更新到 v{version}",
     "close": "知道了"
+  },
+  "download_tray": {
+    "entry": "下载任务",
+    "title": "下载任务",
+    "summary_running": "{count} 个下载中",
+    "summary_active": "{count} 个处理中",
+    "summary_finished": "全部完成",
+    "summary_failed": "有 {count} 个失败",
+    "empty": "当前没有下载任务",
+    "hint_idle": "导入 Demo 后可在这里查看下载进度",
+    "platform_wanmei": "完美",
+    "platform_5e": "5E",
+    "platform_steam": "Steam",
+    "platform_matches": "职业比赛",
+    "status_preparing": "准备中",
+    "status_downloading": "下载中",
+    "status_downloading_percent": "下载中 {percent}%",
+    "status_extracting": "解压中",
+    "status_finalizing": "处理中",
+    "status_success": "已完成",
+    "status_failed": "失败",
+    "failed_hint": "下载失败，请重试"
   }
 }

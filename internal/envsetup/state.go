@@ -126,6 +126,16 @@ type ProgressMessage struct {
 	Percent       float64 `json:"percent"`
 	Indeterminate bool    `json:"indeterminate"`
 	Stage         string  `json:"stage,omitempty"`
+	// Finished/Error 仅用于 Demo 导入的终态事件：真实导入任务返回结果后由
+	// App 层为同一 ComponentID 发一次，Error 非空表示失败。普通下载脉冲的
+	// Active=false 只表示字节传输结束（转入解压/提交），不写 Finished。
+	Finished bool   `json:"finished,omitempty"`
+	Error    string `json:"error,omitempty"`
+	// RequestID scopes an event to one caller's own pre-download phase
+	// (currently Steam address resolution). Empty means the event belongs to
+	// the shared download for ComponentID, whose coordinator task exclusively
+	// owns that row's started/terminal events.
+	RequestID string `json:"request_id,omitempty"`
 }
 
 func newStartupState(cfg *config.Config, currentVersion string) StartupState {

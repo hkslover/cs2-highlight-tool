@@ -35,6 +35,7 @@ export function useMatchesImport(onImported: (paths: string[]) => void) {
     core.dispose();
     off?.();
   });
+
   return {
     state,
     loadPage: core.loadPage,

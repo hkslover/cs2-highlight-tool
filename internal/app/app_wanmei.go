@@ -36,9 +36,12 @@ func (a *App) ImportWanmeiMatch(matchID string) ([]string, error) {
 		workCtx,
 		platformImportKey{platform: platformImportWanmei, matchID: downloadMatchID},
 		func(runCtx context.Context) (string, error) {
-			return wanmei.ImportDemoContext(runCtx, downloadMatchID, cacheRoot, func(active bool, percent float64, indeterminate bool) {
+			a.emitImportDownloadStarted(progressID, "preparing", "")
+			path, err := wanmei.ImportDemoContext(runCtx, downloadMatchID, cacheRoot, func(active bool, percent float64, indeterminate bool) {
 				a.emitWanmeiDownloadProgress(progressID, active, percent, indeterminate)
 			})
+			a.emitImportDownloadFinished(progressID, "", err)
+			return path, err
 		},
 	)
 	if err != nil {

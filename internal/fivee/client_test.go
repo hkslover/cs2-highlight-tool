@@ -26,6 +26,8 @@ func TestExtractMatchID(t *testing.T) {
 		{name: "raw id", input: "g161-20260427162329954189731", want: "g161-20260427162329954189731"},
 		{name: "match detail url", input: "https://gate.5eplay.com/crane/http/api/data/match/g161-20260427162329954189731", want: "g161-20260427162329954189731"},
 		{name: "demo zip url", input: "https://gz-t-demo.5eplaycdn.com/pug/20260427/g161-20260427162329954189731_de_dust2.zip", want: "g161-20260427162329954189731"},
+		{name: "percent-encoded raw id", input: "%67123-abc.zip", want: "g123-abc"},
+		{name: "percent-encoded url", input: "https://example.com/%67123-abc_de_dust2.zip", want: "g123-abc"},
 		{name: "invalid", input: "hello", wantErr: true},
 	}
 

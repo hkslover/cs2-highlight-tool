@@ -35,6 +35,10 @@
     "src/domains/debug/debugSessionStore.ts",
     "src/domains/debug/debugSettingsStore.ts",
     "src/features/ads/composables/useAdsPreload.ts",
-    "src/features/import/composables/matchImportCore.ts"
+    "src/features/import/composables/matchImportCore.ts",
+    "src/features/import/composables/wanmeiMatchID.ts",
+    "src/features/import/composables/fiveeMatchID.ts",
+    "src/domains/downloads/downloadsCore.ts",
+    "src/domains/downloads/downloadsTable.ts"
   ]
 }
