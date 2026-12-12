@@ -64,10 +64,12 @@ type ResolvedClip struct {
 
 // EncodeSettings is the immutable encoding choice for one compose task.
 type EncodeSettings struct {
-	FPS         int
-	Quality     string
-	VideoPreset string
-	Caps        ffmpegprofile.Capabilities
+	FPS          int
+	Quality      string
+	VideoPreset  string
+	Caps         ffmpegprofile.Capabilities
+	ExportPreset ExportPresetSpec
+	VerticalFit  string
 }
 
 // EncodeLimits lets the application provide its configuration-domain bounds

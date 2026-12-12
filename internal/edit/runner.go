@@ -56,6 +56,9 @@ func (r Runner) ComposeSimple(ctx context.Context, ffmpegExe string, clips []Res
 	if len(clips) == 0 {
 		return nil, fmt.Errorf("at least 1 clip is required")
 	}
+	if !encode.ExportPreset.IsDefault() {
+		return nil, fmt.Errorf("平台导出预设必须走滤镜合成路径 (ComposeWithTransitions)，ComposeSimple 不支持画布包装")
+	}
 	defer os.Remove(listPath)
 
 	lines := make([]string, 0, len(clips))
@@ -79,7 +82,7 @@ func (r Runner) ComposeSimple(ctx context.Context, ffmpegExe string, clips []Res
 		if cancelErr := canceledError(ctx); cancelErr != nil {
 			return lastOut, cancelErr
 		}
-		videoArgs, err := ffmpegprofile.BuildEditEncodeArgs(profile.ID, encode.Quality)
+		videoArgs, err := ffmpegprofile.BuildEditEncodeArgsWithOptions(profile.ID, encode.Quality, encode.ExportPreset.EncodeOptions())
 		if err != nil {
 			lastErr = err
 			continue
@@ -94,7 +97,7 @@ func (r Runner) ComposeSimple(ctx context.Context, ffmpegExe string, clips []Res
 		args = append(args, videoArgs...)
 		args = append(args,
 			"-c:a", "aac",
-			"-b:a", "192k",
+			"-b:a", EffectiveAudioBitrate(encode),
 			"-movflags", "+faststart",
 			"-y",
 			outputPath,
@@ -138,7 +141,8 @@ func (r Runner) ComposeWithTransitions(ctx context.Context, ffmpegExe string, cl
 	if len(clips) == 0 {
 		return nil, fmt.Errorf("at least 1 clip is required")
 	}
-	plan, err := BuildTransitionFilterGraph(clips, transitionByIndex, encode.FPS)
+	effectiveFPS := EffectiveEncodeFPS(encode)
+	plan, err := BuildTransitionFilterGraphWithPreset(clips, transitionByIndex, effectiveFPS, encode.ExportPreset, encode.VerticalFit)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +155,7 @@ func (r Runner) ComposeWithTransitions(ctx context.Context, ffmpegExe string, cl
 		if cancelErr := canceledError(ctx); cancelErr != nil {
 			return lastOut, cancelErr
 		}
-		videoArgs, buildErr := ffmpegprofile.BuildEditEncodeArgs(profile.ID, encode.Quality)
+		videoArgs, buildErr := ffmpegprofile.BuildEditEncodeArgsWithOptions(profile.ID, encode.Quality, encode.ExportPreset.EncodeOptions())
 		if buildErr != nil {
 			lastErr = buildErr
 			continue
@@ -169,7 +173,7 @@ func (r Runner) ComposeWithTransitions(ctx context.Context, ffmpegExe string, cl
 		args = append(args, videoArgs...)
 		args = append(args,
 			"-c:a", "aac",
-			"-b:a", "192k",
+			"-b:a", EffectiveAudioBitrate(encode),
 			"-movflags", "+faststart",
 			outputPath,
 		)

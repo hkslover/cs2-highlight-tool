@@ -220,6 +220,27 @@ func NormalizeEncodeSettings(fps int, quality, videoPreset string, detectedEncod
 	}
 }
 
+// EffectiveEncodeFPS returns the platform preset FPS when a non-default
+// preset specifies one, otherwise the settings FPS.
+func EffectiveEncodeFPS(encode EncodeSettings) int {
+	if !encode.ExportPreset.IsDefault() && encode.ExportPreset.FPS > 0 {
+		return encode.ExportPreset.FPS
+	}
+	return encode.FPS
+}
+
+// EffectiveAudioBitrate returns the platform preset audio bitrate when a
+// non-default preset specifies one, otherwise the historical 192k.
+func EffectiveAudioBitrate(encode EncodeSettings) string {
+	if !encode.ExportPreset.IsDefault() && encode.ExportPreset.AudioBitrateKbps > 0 {
+		return fmt.Sprintf("%dk", encode.ExportPreset.AudioBitrateKbps)
+	}
+	return "192k"
+}
+
 func BuildRetryProfiles(encode EncodeSettings) []ffmpegprofile.Profile {
+	if !encode.ExportPreset.IsDefault() && encode.ExportPreset.CodecPreference != "" {
+		return ffmpegprofile.BuildRetryChainWithCodec(encode.VideoPreset, encode.Caps, encode.ExportPreset.CodecPreference)
+	}
 	return ffmpegprofile.BuildRetryChain(encode.VideoPreset, encode.Caps)
 }
