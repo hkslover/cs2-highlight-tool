@@ -54,11 +54,25 @@ test("every searchable setting key exists on the clip settings contract", () => 
   }
   assert.equal(defaults.brand_enabled, true);
   assert.equal(defaults.noflash_strength, 0);
+  assert.equal(defaults.left_hand_viewmodel, false);
+  assert.equal(defaults.disable_projectile_glow, false);
 
   const brandItem = itemByKey("brand_enabled");
   assert.equal(brandItem.kind, "switch");
   assert.equal(settingMatchesSearch(brandItem, "启用工具水印", "启用工具水印"), true);
   assert.equal(settingMatchesSearch(brandItem, "水印", "启用工具水印"), true);
+});
+
+test("the left-hand viewmodel and projectile glow switches are searchable", () => {
+  const viewmodel = itemByKey("left_hand_viewmodel");
+  assert.equal(viewmodel.kind, "switch");
+  assert.equal(settingMatchesSearch(viewmodel, "左手持枪视角", "左手持枪视角"), true);
+  assert.equal(settingMatchesSearch(viewmodel, "viewmodel", "左手持枪视角"), true);
+
+  const glow = itemByKey("disable_projectile_glow");
+  assert.equal(glow.kind, "switch");
+  assert.equal(settingMatchesSearch(glow, "关闭所有道具发光", "关闭所有道具发光"), true);
+  assert.equal(settingMatchesSearch(glow, "mirv_glow", "关闭所有道具发光"), true);
 });
 
 test("the kill-feed block and POV switches stay mutually exclusive", () => {

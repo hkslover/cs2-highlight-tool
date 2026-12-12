@@ -68,6 +68,8 @@ export namespace app {
 	    pov_radar_enabled: boolean;
 	    sky_blackout: boolean;
 	    disable_clouds: boolean;
+	    left_hand_viewmodel: boolean;
+	    disable_projectile_glow: boolean;
 	    kill_feed_lifetime: number;
 	    pov_kill_feed_only: boolean;
 	    block_kill_feed: boolean;
@@ -107,6 +109,8 @@ export namespace app {
 	        this.pov_radar_enabled = source["pov_radar_enabled"];
 	        this.sky_blackout = source["sky_blackout"];
 	        this.disable_clouds = source["disable_clouds"];
+	        this.left_hand_viewmodel = source["left_hand_viewmodel"];
+	        this.disable_projectile_glow = source["disable_projectile_glow"];
 	        this.kill_feed_lifetime = source["kill_feed_lifetime"];
 	        this.pov_kill_feed_only = source["pov_kill_feed_only"];
 	        this.block_kill_feed = source["block_kill_feed"];
@@ -413,6 +417,8 @@ export namespace app {
 	    pov_radar_enabled: boolean;
 	    sky_blackout: boolean;
 	    disable_clouds: boolean;
+	    left_hand_viewmodel: boolean;
+	    disable_projectile_glow: boolean;
 	    hide_all_ui: boolean;
 	    hide_player_avatars: boolean;
 	    hide_chat_messages: boolean;
@@ -438,6 +444,8 @@ export namespace app {
 	        this.pov_radar_enabled = source["pov_radar_enabled"];
 	        this.sky_blackout = source["sky_blackout"];
 	        this.disable_clouds = source["disable_clouds"];
+	        this.left_hand_viewmodel = source["left_hand_viewmodel"];
+	        this.disable_projectile_glow = source["disable_projectile_glow"];
 	        this.hide_all_ui = source["hide_all_ui"];
 	        this.hide_player_avatars = source["hide_player_avatars"];
 	        this.hide_chat_messages = source["hide_chat_messages"];
@@ -1251,6 +1259,8 @@ export namespace config {
 	    pov_radar_enabled: boolean;
 	    sky_blackout: boolean;
 	    disable_clouds: boolean;
+	    left_hand_viewmodel: boolean;
+	    disable_projectile_glow: boolean;
 	    kill_feed_lifetime: number;
 	    pov_kill_feed_only: boolean;
 	    block_kill_feed: boolean;
@@ -1300,6 +1310,8 @@ export namespace config {
 	        this.pov_radar_enabled = source["pov_radar_enabled"];
 	        this.sky_blackout = source["sky_blackout"];
 	        this.disable_clouds = source["disable_clouds"];
+	        this.left_hand_viewmodel = source["left_hand_viewmodel"];
+	        this.disable_projectile_glow = source["disable_projectile_glow"];
 	        this.kill_feed_lifetime = source["kill_feed_lifetime"];
 	        this.pov_kill_feed_only = source["pov_kill_feed_only"];
 	        this.block_kill_feed = source["block_kill_feed"];

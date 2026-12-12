@@ -100,6 +100,8 @@ type BuildOptions struct {
 	PovRadarEnabled           bool
 	SkyBlackout               bool
 	DisableClouds             bool
+	LeftHandViewModel         bool
+	DisableProjectileGlow     bool
 	KillFeedLifetime          int
 	PovKillFeedOnly           bool
 	BlockKillFeed             bool
@@ -187,23 +189,25 @@ type FullRoundPOVSegment struct {
 }
 
 type bootstrapOptions struct {
-	ActionSettings     ActionSettings
-	ExtraCommands      []string
-	EnableSpecShowXray bool
-	HideAllUI          bool
-	HidePlayerAvatars  bool
-	HideChatMessages   bool
-	UseShoulderCamera  bool
-	SkyBlackout        bool
-	DisableClouds      bool
-	KillFeedLifetime   int
-	BlockKillFeed      bool
-	NoFlashStrength    float64
-	RecordFPS          int
-	VideoPreset        string
-	FFmpegParams       string
-	RecordName         string
-	MotionBlurEnabled  bool
+	ActionSettings        ActionSettings
+	ExtraCommands         []string
+	EnableSpecShowXray    bool
+	HideAllUI             bool
+	HidePlayerAvatars     bool
+	HideChatMessages      bool
+	UseShoulderCamera     bool
+	SkyBlackout           bool
+	DisableClouds         bool
+	LeftHandViewModel     bool
+	DisableProjectileGlow bool
+	KillFeedLifetime      int
+	BlockKillFeed         bool
+	NoFlashStrength       float64
+	RecordFPS             int
+	VideoPreset           string
+	FFmpegParams          string
+	RecordName            string
+	MotionBlurEnabled     bool
 }
 
 type normalizedSelectedKill struct {
@@ -293,23 +297,25 @@ func Build(items []Item, opts BuildOptions) (*BuildResult, error) {
 	}
 
 	if bootstrap := buildBootstrapSequence(bootstrapOptions{
-		ActionSettings:     opts.ActionSettings,
-		ExtraCommands:      opts.ExtraCommands,
-		EnableSpecShowXray: opts.EnableSpecShowXray,
-		HideAllUI:          opts.HideAllUI,
-		HidePlayerAvatars:  opts.HidePlayerAvatars,
-		HideChatMessages:   opts.HideChatMessages,
-		UseShoulderCamera:  opts.UseShoulderCamera,
-		SkyBlackout:        opts.SkyBlackout,
-		DisableClouds:      opts.DisableClouds,
-		KillFeedLifetime:   opts.KillFeedLifetime,
-		BlockKillFeed:      opts.BlockKillFeed,
-		NoFlashStrength:    opts.NoFlashStrength,
-		RecordFPS:          recordFPS,
-		VideoPreset:        videoPreset,
-		FFmpegParams:       ffmpegParams,
-		RecordName:         recordName,
-		MotionBlurEnabled:  opts.MotionBlurEnabled,
+		ActionSettings:        opts.ActionSettings,
+		ExtraCommands:         opts.ExtraCommands,
+		EnableSpecShowXray:    opts.EnableSpecShowXray,
+		HideAllUI:             opts.HideAllUI,
+		HidePlayerAvatars:     opts.HidePlayerAvatars,
+		HideChatMessages:      opts.HideChatMessages,
+		UseShoulderCamera:     opts.UseShoulderCamera,
+		SkyBlackout:           opts.SkyBlackout,
+		DisableClouds:         opts.DisableClouds,
+		LeftHandViewModel:     opts.LeftHandViewModel,
+		DisableProjectileGlow: opts.DisableProjectileGlow,
+		KillFeedLifetime:      opts.KillFeedLifetime,
+		BlockKillFeed:         opts.BlockKillFeed,
+		NoFlashStrength:       opts.NoFlashStrength,
+		RecordFPS:             recordFPS,
+		VideoPreset:           videoPreset,
+		FFmpegParams:          ffmpegParams,
+		RecordName:            recordName,
+		MotionBlurEnabled:     opts.MotionBlurEnabled,
 	}); len(bootstrap.Actions) > 0 {
 		sequences = append([]Sequence{bootstrap}, sequences...)
 	}
@@ -718,6 +724,16 @@ func buildBootstrapSequence(opts bootstrapOptions) Sequence {
 	}
 	if opts.SkyBlackout {
 		appendCommand(SkyBlackoutCommand(true))
+	}
+	if opts.LeftHandViewModel {
+		for _, cmd := range LeftHandViewModelCommands(true) {
+			appendCommand(cmd)
+		}
+	}
+	if opts.DisableProjectileGlow {
+		for _, cmd := range DisableProjectileGlowCommands(true) {
+			appendCommand(cmd)
+		}
 	}
 	// Zero strength keeps the historical output: the command is not written at
 	// all, so the demo keeps the engine's normal flash effect.

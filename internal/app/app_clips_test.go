@@ -870,6 +870,12 @@ func TestClipSettings_GetAndSave(t *testing.T) {
 	if initial.DisableClouds {
 		t.Fatalf("disable_clouds should default to false: %+v", initial)
 	}
+	if initial.LeftHandViewModel {
+		t.Fatalf("left_hand_viewmodel should default to false: %+v", initial)
+	}
+	if initial.DisableProjectileGlow {
+		t.Fatalf("disable_projectile_glow should default to false: %+v", initial)
+	}
 	if initial.NoFlashStrength != config.DefaultNoFlashStrength {
 		t.Fatalf("noflash_strength should default to %v: %+v", config.DefaultNoFlashStrength, initial)
 	}
@@ -881,26 +887,28 @@ func TestClipSettings_GetAndSave(t *testing.T) {
 	}
 
 	saved, err := app.SaveClipSettings(ClipSettings{
-		KillerPreSeconds:  20,
-		KillerPostSeconds: 0.3,
-		VictimPreSeconds:  19.5,
-		VictimPostSeconds: 22.9,
-		AutoAddVictimView: false,
-		EnableVoice:       false,
-		EditFPS:           300,
-		EditQuality:       "ultra",
-		RecordQuality:     "standard",
-		VideoPreset:       "n1",
-		LaunchResolution:  "16:9",
-		HideAllUI:         true,
-		HidePlayerAvatars: true,
-		HideChatMessages:  true,
-		UseShoulderCamera: true,
-		PovRadarEnabled:   true,
-		PovKillFeedOnly:   true,
-		DisableClouds:     true,
-		NoFlashStrength:   0.45,
-		MotionBlurEnabled: true,
+		KillerPreSeconds:      20,
+		KillerPostSeconds:     0.3,
+		VictimPreSeconds:      19.5,
+		VictimPostSeconds:     22.9,
+		AutoAddVictimView:     false,
+		EnableVoice:           false,
+		EditFPS:               300,
+		EditQuality:           "ultra",
+		RecordQuality:         "standard",
+		VideoPreset:           "n1",
+		LaunchResolution:      "16:9",
+		HideAllUI:             true,
+		HidePlayerAvatars:     true,
+		HideChatMessages:      true,
+		UseShoulderCamera:     true,
+		PovRadarEnabled:       true,
+		PovKillFeedOnly:       true,
+		DisableClouds:         true,
+		LeftHandViewModel:     true,
+		DisableProjectileGlow: true,
+		NoFlashStrength:       0.45,
+		MotionBlurEnabled:     true,
 	})
 	if err != nil {
 		t.Fatalf("SaveClipSettings: %v", err)
@@ -946,6 +954,12 @@ func TestClipSettings_GetAndSave(t *testing.T) {
 	}
 	if !saved.DisableClouds {
 		t.Fatalf("disable_clouds should persist true: %+v", saved)
+	}
+	if !saved.LeftHandViewModel {
+		t.Fatalf("left_hand_viewmodel should persist true: %+v", saved)
+	}
+	if !saved.DisableProjectileGlow {
+		t.Fatalf("disable_projectile_glow should persist true: %+v", saved)
 	}
 	if saved.NoFlashStrength != 0.45 {
 		t.Fatalf("noflash_strength should persist 0.45: %+v", saved)
@@ -999,6 +1013,12 @@ func TestClipSettings_GetAndSave(t *testing.T) {
 	}
 	if !loaded.DisableClouds {
 		t.Fatalf("saved disable_clouds mismatch: %+v", loaded)
+	}
+	if !loaded.LeftHandViewModel {
+		t.Fatalf("saved left_hand_viewmodel mismatch: %+v", loaded)
+	}
+	if !loaded.DisableProjectileGlow {
+		t.Fatalf("saved disable_projectile_glow mismatch: %+v", loaded)
 	}
 	if loaded.NoFlashStrength != 0.45 {
 		t.Fatalf("saved noflash_strength mismatch: %+v", loaded)

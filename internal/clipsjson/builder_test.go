@@ -896,6 +896,59 @@ func TestBuild_NoFlashEmitsStrengthOnlyWhenEnabled(t *testing.T) {
 	assertNoPrefixAction(t, disabled.Sequences[0].Actions, "mirv_noflash")
 }
 
+func TestBuild_LeftHandViewModelAndProjectileGlowEmitOnlyWhenEnabled(t *testing.T) {
+	build := func(leftHandViewModel bool, disableProjectileGlow bool) []Action {
+		t.Helper()
+		result, err := Build([]Item{{
+			Kill:          demo.ClipKill{ID: "k1", Tick: 200, KillerSlot: 7},
+			IncludeVictim: false,
+		}}, BuildOptions{
+			TickRate:              64,
+			KillerPreSeconds:      1,
+			KillerPostSeconds:     1,
+			RecordFPS:             60,
+			VideoPreset:           "n1",
+			RecordOutputDir:       `D:/clips/output`,
+			LeftHandViewModel:     leftHandViewModel,
+			DisableProjectileGlow: disableProjectileGlow,
+			KillFeedLifetime:      4,
+		})
+		if err != nil {
+			t.Fatalf("Build leftHand=%v glow=%v: %v", leftHandViewModel, disableProjectileGlow, err)
+		}
+		return result.Sequences[0].Actions
+	}
+
+	want := []string{
+		"mirv_viewmodel enabled 1",
+		"mirv_viewmodel set * * * * 0",
+		"mirv_glow projectiles smokes T 0",
+		"mirv_glow projectiles smokes CT 0",
+		"mirv_glow projectiles grenades T 0",
+		"mirv_glow projectiles grenades CT 0",
+		"mirv_glow projectiles flashbangs T 0",
+		"mirv_glow projectiles flashbangs CT 0",
+		"mirv_glow projectiles molotovs T 0",
+		"mirv_glow projectiles molotovs CT 0",
+		"mirv_glow projectiles decoys T 0",
+		"mirv_glow projectiles decoys CT 0",
+	}
+	enabled := build(true, true)
+	matched := 0
+	for _, action := range enabled {
+		if matched < len(want) && action.Cmd == want[matched] {
+			matched++
+		}
+	}
+	if matched != len(want) {
+		t.Fatalf("bootstrap missing viewmodel/glow commands in order (%d/%d): %#v", matched, len(want), enabled)
+	}
+
+	disabled := build(false, false)
+	assertNoPrefixAction(t, disabled, "mirv_viewmodel")
+	assertNoPrefixAction(t, disabled, "mirv_glow")
+}
+
 func TestBuild_BlockKillFeedEmitsFilterOnlyWhenEnabled(t *testing.T) {
 	enabled, err := Build([]Item{{
 		Kill:          demo.ClipKill{ID: "k1", Tick: 200, KillerSlot: 7},

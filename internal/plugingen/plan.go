@@ -11,30 +11,32 @@ import (
 // the generation planner. App captures it once after workspace admission and
 // can then reuse it for every job in a batch.
 type GenerationSettings struct {
-	KillerPreSeconds     float64
-	KillerPostSeconds    float64
-	VictimPreSeconds     float64
-	VictimPostSeconds    float64
-	EnableVoice          bool
-	RecordFPS            int
-	RecordQuality        string
-	MotionBlurEnabled    bool
-	VideoPreset          string
-	EffectiveVideoPreset string
-	RecordOutputDir      string
-	EnableSpecShowXray   bool
-	HideAllUI            bool
-	HidePlayerAvatars    bool
-	HideChatMessages     bool
-	UseShoulderCamera    bool
-	PovRadarEnabled      bool
-	SkyBlackout          bool
-	DisableClouds        bool
-	KillFeedLifetime     int
-	PovKillFeedOnly      bool
-	BlockKillFeed        bool
-	NoFlashStrength      float64
-	LaunchResolution     string
+	KillerPreSeconds      float64
+	KillerPostSeconds     float64
+	VictimPreSeconds      float64
+	VictimPostSeconds     float64
+	EnableVoice           bool
+	RecordFPS             int
+	RecordQuality         string
+	MotionBlurEnabled     bool
+	VideoPreset           string
+	EffectiveVideoPreset  string
+	RecordOutputDir       string
+	EnableSpecShowXray    bool
+	HideAllUI             bool
+	HidePlayerAvatars     bool
+	HideChatMessages      bool
+	UseShoulderCamera     bool
+	PovRadarEnabled       bool
+	SkyBlackout           bool
+	DisableClouds         bool
+	LeftHandViewModel     bool
+	DisableProjectileGlow bool
+	KillFeedLifetime      int
+	PovKillFeedOnly       bool
+	BlockKillFeed         bool
+	NoFlashStrength       float64
+	LaunchResolution      string
 }
 
 // PlanInput contains all data needed to produce plugin actions and take
@@ -120,6 +122,8 @@ func BuildPlan(input PlanInput) (*GenerationPlan, error) {
 		PovRadarEnabled:           settings.PovRadarEnabled,
 		SkyBlackout:               settings.SkyBlackout,
 		DisableClouds:             settings.DisableClouds,
+		LeftHandViewModel:         settings.LeftHandViewModel,
+		DisableProjectileGlow:     settings.DisableProjectileGlow,
 		KillFeedLifetime:          settings.KillFeedLifetime,
 		PovKillFeedOnly:           settings.PovKillFeedOnly,
 		BlockKillFeed:             settings.BlockKillFeed,

@@ -50,6 +50,8 @@ type Config struct {
 	PovRadarEnabled        bool                `json:"pov_radar_enabled"`
 	SkyBlackout            bool                `json:"sky_blackout"`
 	DisableClouds          bool                `json:"disable_clouds"`
+	LeftHandViewModel      bool                `json:"left_hand_viewmodel"`
+	DisableProjectileGlow  bool                `json:"disable_projectile_glow"`
 	KillFeedLifetime       int                 `json:"kill_feed_lifetime"`
 	PovKillFeedOnly        bool                `json:"pov_kill_feed_only"`
 	BlockKillFeed          bool                `json:"block_kill_feed"`
@@ -97,38 +99,40 @@ const (
 
 func Default(dataDir string) *Config {
 	return &Config{
-		HLAEExe:            filepath.Join(dataDir, "hlae", "HLAE.exe"),
-		PluginDLL:          filepath.Join(dataDir, "plugin", "server.dll"),
-		FFmpegDir:          filepath.Join(dataDir, "ffmpeg", "bin"),
-		DownloadSource:     defaultDownloadSource(),
-		KillerPreSeconds:   DefaultKillerPreSeconds,
-		KillerPostSeconds:  DefaultKillerPostSeconds,
-		VictimPreSeconds:   DefaultVictimPreSeconds,
-		VictimPostSeconds:  DefaultVictimPostSeconds,
-		AutoAddVictimView:  true,
-		RecordFPS:          DefaultRecordFPS,
-		RecordQuality:      DefaultRecordQuality,
-		MotionBlurEnabled:  false,
-		EditFPS:            DefaultEditFPS,
-		EditQuality:        DefaultEditQuality,
-		VideoPreset:        DefaultVideoPreset,
-		LaunchResolution:   DefaultLaunchResolution,
-		RecordOutputDir:    filepath.Join(dataDir, "outputs"),
-		EnableSpecShowXray: true,
-		HideAllUI:          false,
-		HidePlayerAvatars:  false,
-		HideChatMessages:   true,
-		UseShoulderCamera:  false,
-		BrandEnabled:       true,
-		PovHudEnabled:      true,
-		PovRadarEnabled:    false,
-		SkyBlackout:        true,
-		DisableClouds:      false,
-		KillFeedLifetime:   DefaultKillFeedLifetime,
-		PovKillFeedOnly:    false,
-		BlockKillFeed:      false,
-		NoFlashStrength:    DefaultNoFlashStrength,
-		ClipActionSettings: Ptr(DefaultClipActionSettings()),
+		HLAEExe:               filepath.Join(dataDir, "hlae", "HLAE.exe"),
+		PluginDLL:             filepath.Join(dataDir, "plugin", "server.dll"),
+		FFmpegDir:             filepath.Join(dataDir, "ffmpeg", "bin"),
+		DownloadSource:        defaultDownloadSource(),
+		KillerPreSeconds:      DefaultKillerPreSeconds,
+		KillerPostSeconds:     DefaultKillerPostSeconds,
+		VictimPreSeconds:      DefaultVictimPreSeconds,
+		VictimPostSeconds:     DefaultVictimPostSeconds,
+		AutoAddVictimView:     true,
+		RecordFPS:             DefaultRecordFPS,
+		RecordQuality:         DefaultRecordQuality,
+		MotionBlurEnabled:     false,
+		EditFPS:               DefaultEditFPS,
+		EditQuality:           DefaultEditQuality,
+		VideoPreset:           DefaultVideoPreset,
+		LaunchResolution:      DefaultLaunchResolution,
+		RecordOutputDir:       filepath.Join(dataDir, "outputs"),
+		EnableSpecShowXray:    true,
+		HideAllUI:             false,
+		HidePlayerAvatars:     false,
+		HideChatMessages:      true,
+		UseShoulderCamera:     false,
+		BrandEnabled:          true,
+		PovHudEnabled:         true,
+		PovRadarEnabled:       false,
+		SkyBlackout:           true,
+		DisableClouds:         false,
+		LeftHandViewModel:     false,
+		DisableProjectileGlow: false,
+		KillFeedLifetime:      DefaultKillFeedLifetime,
+		PovKillFeedOnly:       false,
+		BlockKillFeed:         false,
+		NoFlashStrength:       DefaultNoFlashStrength,
+		ClipActionSettings:    Ptr(DefaultClipActionSettings()),
 	}
 }
 

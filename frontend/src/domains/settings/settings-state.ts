@@ -80,6 +80,8 @@ export const DEFAULT_CLIP_SETTINGS: Readonly<ClipSettings> = Object.freeze({
   pov_radar_enabled: false,
   sky_blackout: true,
   disable_clouds: false,
+  left_hand_viewmodel: false,
+  disable_projectile_glow: false,
   kill_feed_lifetime: 4,
   pov_kill_feed_only: false,
   block_kill_feed: false,

@@ -34,17 +34,19 @@ func TestGetDebugConsolePlanNormalizesDraftAndResolvesAuto(t *testing.T) {
 	}
 
 	plan, err := a.GetDebugConsolePlan(DebugSettingsDraft{
-		VideoPreset:      "auto",
-		RecordQuality:    "",
-		RecordFPS:        0,
-		KillFeedLifetime: 99,
-		NoFlashStrength:  2.5,
-		LaunchResolution: "bogus",
-		SkyBlackout:      false,
-		DisableClouds:    true,
-		PovRadarEnabled:  true,
-		EnableVoice:      true,
-		PovKillFeedOnly:  true,
+		VideoPreset:           "auto",
+		RecordQuality:         "",
+		RecordFPS:             0,
+		KillFeedLifetime:      99,
+		NoFlashStrength:       2.5,
+		LaunchResolution:      "bogus",
+		SkyBlackout:           false,
+		DisableClouds:         true,
+		LeftHandViewModel:     true,
+		DisableProjectileGlow: true,
+		PovRadarEnabled:       true,
+		EnableVoice:           true,
+		PovKillFeedOnly:       true,
 	})
 	if err != nil {
 		t.Fatalf("GetDebugConsolePlan: %v", err)
@@ -90,6 +92,20 @@ func TestGetDebugConsolePlanNormalizesDraftAndResolvesAuto(t *testing.T) {
 	clouds := planItemByKey(t, plan, "disable_clouds")
 	if !reflect.DeepEqual(clouds.Commands, []string{"mirv_sky clouds draw 0"}) {
 		t.Fatalf("cloud commands=%#v", clouds.Commands)
+	}
+	viewmodel := planItemByKey(t, plan, "left_hand_viewmodel")
+	if !reflect.DeepEqual(viewmodel.Commands, []string{"mirv_viewmodel enabled 1", "mirv_viewmodel set * * * * 0"}) {
+		t.Fatalf("left hand viewmodel commands=%#v", viewmodel.Commands)
+	}
+	if !reflect.DeepEqual(viewmodel.Off, []string{"mirv_viewmodel enabled 0"}) {
+		t.Fatalf("left hand viewmodel restore=%#v", viewmodel.Off)
+	}
+	glow := planItemByKey(t, plan, "disable_projectile_glow")
+	if len(glow.Commands) != 10 || glow.Commands[0] != "mirv_glow projectiles smokes T 0" || glow.Commands[9] != "mirv_glow projectiles decoys CT 0" {
+		t.Fatalf("projectile glow commands=%#v", glow.Commands)
+	}
+	if len(glow.Off) != 10 || glow.Off[0] != "mirv_glow projectiles smokes T 1" || glow.Off[9] != "mirv_glow projectiles decoys CT 1" {
+		t.Fatalf("projectile glow restore=%#v", glow.Off)
 	}
 	voice := planItemByKey(t, plan, "enable_voice")
 	wantVoice := []string{"tv_listen_voice_indices -1", "tv_listen_voice_indices_h -1"}

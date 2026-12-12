@@ -34,6 +34,10 @@ export interface ClipSettings {
   pov_radar_enabled: boolean;
   sky_blackout: boolean;
   disable_clouds: boolean;
+  /** Left-hand viewmodel; when enabled the bootstrap writes the HLAE `mirv_viewmodel` commands. */
+  left_hand_viewmodel: boolean;
+  /** When enabled every projectile glow entry is switched off (`mirv_glow projectiles ... 0`). */
+  disable_projectile_glow: boolean;
   kill_feed_lifetime: number;
   pov_kill_feed_only: boolean;
   block_kill_feed: boolean;

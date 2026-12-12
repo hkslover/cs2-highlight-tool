@@ -40,6 +40,8 @@ type ClipSettings struct {
 	PovRadarEnabled       bool    `json:"pov_radar_enabled"`
 	SkyBlackout           bool    `json:"sky_blackout"`
 	DisableClouds         bool    `json:"disable_clouds"`
+	LeftHandViewModel     bool    `json:"left_hand_viewmodel"`
+	DisableProjectileGlow bool    `json:"disable_projectile_glow"`
 	KillFeedLifetime      int     `json:"kill_feed_lifetime"`
 	PovKillFeedOnly       bool    `json:"pov_kill_feed_only"`
 	BlockKillFeed         bool    `json:"block_kill_feed"`
@@ -141,6 +143,8 @@ func (a *App) SaveClipSettings(input ClipSettings) (*ClipSettings, error) {
 		cfg.PovRadarEnabled = settings.PovRadarEnabled
 		cfg.SkyBlackout = settings.SkyBlackout
 		cfg.DisableClouds = settings.DisableClouds
+		cfg.LeftHandViewModel = settings.LeftHandViewModel
+		cfg.DisableProjectileGlow = settings.DisableProjectileGlow
 		cfg.KillFeedLifetime = settings.KillFeedLifetime
 		cfg.PovKillFeedOnly = settings.PovKillFeedOnly
 		cfg.BlockKillFeed = settings.BlockKillFeed
