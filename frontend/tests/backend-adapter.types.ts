@@ -78,3 +78,17 @@ void professionalDemos;
 backend.ListMatches("1");
 // @ts-expect-error ImportMatch requires both source links, not just an ID.
 backend.ImportMatch({ match_id: 2400778 });
+
+const presetConcatResult: Promise<string> = backend.ConcatEditClips({
+  clips: [],
+  transitions: [],
+  export_preset: "douyin_vertical_1080p60",
+  vertical_fit: "blur_bg",
+});
+void presetConcatResult;
+// @ts-expect-error export_preset must be a string.
+backend.ConcatEditClips({ clips: [], transitions: [], export_preset: 123 });
+// @ts-expect-error vertical_fit must be a string.
+backend.ConcatEditClips({ clips: [], transitions: [], vertical_fit: true });
+// @ts-expect-error Unknown request fields are rejected.
+backend.ConcatEditClips({ clips: [], transitions: [], export_presets: "douyin_vertical_1080p60" });

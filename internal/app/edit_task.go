@@ -123,7 +123,9 @@ func (a *App) finishEditComposeTask(task *editComposeTask) {
 
 // prepare freezes the task-owned paths: the private temp directory the
 // intermediate video is written to and the atomically reserved final path.
-func (t *editComposeTask) prepare(outputDir string) error {
+// fileTag is the sanitized platform-preset tag embedded in the final name
+// (empty keeps the historical naming).
+func (t *editComposeTask) prepare(outputDir string, fileTag string) error {
 	if t == nil {
 		return fmt.Errorf("剪辑任务未初始化")
 	}
@@ -147,7 +149,7 @@ func (t *editComposeTask) prepare(outputDir string) error {
 	t.tempOutput = filepath.Join(tempDir, "edit.mp4")
 	t.reservedOutput = false
 
-	finalOutput, reservedInfo, err := reserveEditOutputPath(outputDir, time.Now())
+	finalOutput, reservedInfo, err := reserveEditOutputPath(outputDir, time.Now(), fileTag)
 	if err != nil {
 		return err
 	}
@@ -216,17 +218,40 @@ func (t *editComposeTask) cleanup() {
 	}
 }
 
+// sanitizeEditFileTag keeps only filename-safe tag characters ([a-z0-9_]),
+// folding case first so "DouYin" survives as "douyin".
+func sanitizeEditFileTag(fileTag string) string {
+	lowered := strings.ToLower(strings.TrimSpace(fileTag))
+	var b strings.Builder
+	b.Grow(len(lowered))
+	for _, r := range lowered {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
 // reserveEditOutputPath atomically reserves one unique final video path. The
 // name keeps the historical second-resolution timestamp and adds a random
 // suffix, and O_CREATE|O_EXCL means a pre-existing file is never reused or
 // overwritten: there is no check-then-create window. The returned FileInfo is
-// the identity later commit/cleanup must still find at that path.
-func reserveEditOutputPath(outputDir string, now time.Time) (string, os.FileInfo, error) {
+// the identity later commit/cleanup must still find at that path. A non-empty
+// fileTag is embedded ahead of the timestamp (edit_<tag>_<ts>_<rand>.mp4);
+// an empty or fully-sanitized tag keeps the historical name.
+func reserveEditOutputPath(outputDir string, now time.Time, fileTag string) (string, os.FileInfo, error) {
 	if outputDir == "" {
 		return "", nil, fmt.Errorf("剪辑输出目录为空")
 	}
+	tag := sanitizeEditFileTag(fileTag)
+	timestamp := now.Format("20060102_150405")
 	for attempt := 0; attempt < editOutputReserveAttempts; attempt++ {
-		name := fmt.Sprintf("edit_%s_%s.mp4", now.Format("20060102_150405"), editOutputNameSuffix())
+		var name string
+		if tag == "" {
+			name = fmt.Sprintf("edit_%s_%s.mp4", timestamp, editOutputNameSuffix())
+		} else {
+			name = fmt.Sprintf("edit_%s_%s_%s.mp4", tag, timestamp, editOutputNameSuffix())
+		}
 		path := filepath.Join(outputDir, name)
 		file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 		if err != nil {

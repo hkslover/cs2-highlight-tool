@@ -107,6 +107,7 @@
               <div class="history-main">
                 <div class="history-head">
                   <n-tag size="small" :bordered="false" type="info">{{ t("topbar.history_edited_tag") }}</n-tag>
+                  <n-tag v-if="editedPresetTagLabel(item)" size="small" type="success" :bordered="false">{{ editedPresetTagLabel(item) }}</n-tag>
                   <span class="history-time">{{ formatHistoryTime(item.completed_at_ms) }}</span>
                 </div>
                 <div class="history-meta history-meta--strong">{{ basename(item.video_path) }}</div>
@@ -128,6 +129,7 @@ import { useMessage } from "naive-ui";
 import { t } from "@/shared/i18n";
 import { backend } from "@/shared/backend";
 import { initProduceHistory } from "@/domains/production";
+import { findExportPresetMeta, parseExportPresetIdFromSourceLabel } from "@/domains/edit";
 import DeathNoticeLine from "@/shared/ui/DeathNoticeLine.vue";
 import type { DemoClipKill, ProduceHistoryExportResult, ProduceHistoryItem, ProduceHistorySnapshot } from "@/shared/types";
 
@@ -311,6 +313,13 @@ function historyRowKey(item: ProduceHistoryItem): string {
 
 function normalizeHistoryType(item: ProduceHistoryItem): "produce_clip" | "edited_video" {
   return item.history_type === "edited_video" ? "edited_video" : "produce_clip";
+}
+
+function editedPresetTagLabel(item: ProduceHistoryItem): string {
+  const presetId = parseExportPresetIdFromSourceLabel(item.source_label);
+  if (!presetId) return "";
+  const meta = findExportPresetMeta(presetId);
+  return meta ? t(meta.historyTagKey) : "";
 }
 
 function viewLabel(view: string): string {

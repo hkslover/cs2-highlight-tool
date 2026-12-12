@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -431,6 +432,10 @@ func TestConcatEditClips_AddsEditedHistoryEntry(t *testing.T) {
 	if _, err := os.Stat(outPath); err != nil {
 		t.Fatalf("output should exist: %v", err)
 	}
+	// Empty preset keeps the historical edit_<ts>_<rand>.mp4 naming.
+	if base := filepath.Base(outPath); !regexp.MustCompile(`^edit_\d{8}_\d{6}_[0-9a-zA-Z]+\.mp4$`).MatchString(base) {
+		t.Fatalf("default output name=%q, want historical edit_<ts>_<rand>.mp4", base)
+	}
 
 	snapshot := app.getProduceHistorySnapshot()
 	if len(snapshot.Items) != 1 {
@@ -445,6 +450,39 @@ func TestConcatEditClips_AddsEditedHistoryEntry(t *testing.T) {
 	}
 	if item.VideoPath != outPath {
 		t.Fatalf("video path=%q want %q", item.VideoPath, outPath)
+	}
+}
+
+func TestEditHistorySourceLabel(t *testing.T) {
+	if got := editHistorySourceLabel(editdomain.ExportPresetSpec{}); got != "edit_timeline" {
+		t.Fatalf("zero preset label=%q want edit_timeline", got)
+	}
+	if got := editHistorySourceLabel(editdomain.ExportPresetSpec{ID: editdomain.ExportPresetDefault}); got != "edit_timeline" {
+		t.Fatalf("default preset label=%q want edit_timeline", got)
+	}
+	spec, _, err := editdomain.ResolveExportPreset("douyin_vertical_1080p60", "blur_bg")
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if got := editHistorySourceLabel(spec); got != "edit_timeline:douyin_vertical_1080p60" {
+		t.Fatalf("preset label=%q", got)
+	}
+}
+
+func TestSanitizeEditFileTag(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"", ""},
+		{"douyin_9x16", "douyin_9x16"},
+		{"DouYin 9x16!", "douyin9x16"},
+		{"bilibili_4k60", "bilibili_4k60"},
+		{"!!!", ""},
+		{"  xhs_3x4  ", "xhs_3x4"},
+		{"a/b\\c:d", "abcd"},
+	}
+	for _, tc := range cases {
+		if got := sanitizeEditFileTag(tc.in); got != tc.want {
+			t.Fatalf("sanitizeEditFileTag(%q)=%q want %q", tc.in, got, tc.want)
+		}
 	}
 }
 

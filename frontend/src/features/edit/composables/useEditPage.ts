@@ -3,9 +3,18 @@ import { useMessage } from "naive-ui";
 import { t } from "@/shared/i18n";
 import { backend } from "@/shared/backend";
 import {
+  EDIT_EXPORT_PLATFORMS,
+  EDIT_VERTICAL_FIT_MODES,
+  findExportPresetMeta,
+  getVariantsForPlatform,
   initEditDomain,
+  isExceedingRecommendedDuration,
+  isVerticalExportPreset as isVerticalPresetMeta,
   useEditDomain,
+  type EditExportPlatform,
+  type EditExportPresetId,
   type EditTransitionMode,
+  type EditVerticalFitMode,
 } from "@/domains/edit";
 
 export function useEditPage() {
@@ -57,6 +66,87 @@ export function useEditPage() {
     domain.setOpponentFastEditEnabled(value);
   }
 
+  const exportPlatformOptions = computed(() =>
+    EDIT_EXPORT_PLATFORMS.map((platform) => ({
+      label: t(`main.edit.export_platform_${platform.id}`),
+      value: platform.id,
+    })),
+  );
+  const exportVariantOptions = computed(() =>
+    getVariantsForPlatform(domain.exportPlatform.value).map((meta) => ({
+      label: t(meta.labelKey),
+      value: meta.id,
+    })),
+  );
+  const verticalFitOptions = computed(() =>
+    EDIT_VERTICAL_FIT_MODES.map((mode) => ({
+      label: t(`main.edit.vertical_fit_${mode}`),
+      value: mode,
+    })),
+  );
+  const isVerticalExportPreset = computed(() =>
+    isVerticalPresetMeta(domain.exportPresetId.value),
+  );
+  const exportPresetSummary = computed(() => {
+    const meta = findExportPresetMeta(domain.exportPresetId.value);
+    if (!meta) return "";
+    return t("main.edit.export_preset_summary", {
+      width: meta.width,
+      height: meta.height,
+      fps: meta.fps,
+      codec: meta.codecLabel,
+      maxBitrate: meta.maxBitrateMbps,
+      audioBitrate: meta.audioBitrateKbps,
+    });
+  });
+  const exportPresetWarning = computed(() => {
+    if (
+      !isExceedingRecommendedDuration(
+        domain.exportPresetId.value,
+        domain.totalDuration.value,
+      )
+    ) {
+      return "";
+    }
+    return t("main.edit.export_preset_shorts_duration_warning", {
+      // Ceil so a 180.1–180.4s sequence never reads as "180 seconds exceeds
+      // 3 minutes"; the warning only fires past the 180s limit.
+      seconds: Math.ceil(domain.totalDuration.value),
+    });
+  });
+  const exportPresetHint = computed(() => {
+    if (!isVerticalExportPreset.value) return "";
+    if (domain.verticalFitMode.value !== "center_crop") return "";
+    return t("main.edit.vertical_fit_center_crop_hint");
+  });
+
+  function handleExportPlatformChange(value: string | number | null) {
+    const platform = EDIT_EXPORT_PLATFORMS.find(
+      (item) => item.id === String(value ?? ""),
+    );
+    if (!platform) return;
+    domain.setExportPlatform(platform.id as EditExportPlatform);
+  }
+
+  function handleExportPresetChange(value: string | number | null) {
+    const presetId = String(value ?? "");
+    if (presetId === "default") {
+      domain.setExportPresetId("default");
+      return;
+    }
+    const meta = findExportPresetMeta(presetId);
+    if (!meta) return;
+    domain.setExportPresetId(meta.id as EditExportPresetId);
+  }
+
+  function handleVerticalFitChange(value: string | number | null) {
+    const mode = EDIT_VERTICAL_FIT_MODES.find(
+      (item) => item === String(value ?? ""),
+    );
+    if (!mode) return;
+    domain.setVerticalFitMode(mode as EditVerticalFitMode);
+  }
+
   function exportSequence() {
     // The promise is owned by the domain. A route change cannot cancel its
     // backend continuation or make completion depend on this component.
@@ -87,6 +177,19 @@ export function useEditPage() {
     transitionMode: domain.transitionMode,
     transitionDuration: domain.transitionDuration,
     opponentFastEditEnabled: domain.opponentFastEditEnabled,
+    exportPlatform: domain.exportPlatform,
+    exportPresetId: domain.exportPresetId,
+    verticalFitMode: domain.verticalFitMode,
+    exportPlatformOptions,
+    exportVariantOptions,
+    verticalFitOptions,
+    isVerticalExportPreset,
+    exportPresetSummary,
+    exportPresetWarning,
+    exportPresetHint,
+    handleExportPlatformChange,
+    handleExportPresetChange,
+    handleVerticalFitChange,
     totalDuration: domain.totalDuration,
     composeProgress: domain.composeProgress,
     composePercent: domain.composePercent,

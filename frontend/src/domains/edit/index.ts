@@ -34,3 +34,21 @@ export {
   OPPONENT_FAST_EDIT_SAFE_MIN_SECONDS,
 } from "./fastEdit";
 export type { EditTrimRange, OpponentFastEditPlan } from "./fastEdit";
+export {
+  EDIT_EXPORT_PLATFORMS,
+  EDIT_EXPORT_PRESETS,
+  EDIT_VERTICAL_FIT_MODES,
+  findExportPresetMeta,
+  getDefaultPresetIdForPlatform,
+  getVariantsForPlatform,
+  isExceedingRecommendedDuration,
+  isVerticalExportPreset,
+  parseExportPresetIdFromSourceLabel,
+} from "./exportPresets";
+export type {
+  EditExportPlatform,
+  EditExportPresetId,
+  EditExportPresetMeta,
+  EditExportPlatformMeta,
+  EditVerticalFitMode,
+} from "./exportPresets";

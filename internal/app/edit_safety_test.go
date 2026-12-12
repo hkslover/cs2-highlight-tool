@@ -254,7 +254,7 @@ func TestReserveEditOutputPathNeverReusesExistingFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, reservedInfo, err := reserveEditOutputPath(dir, now)
+	got, reservedInfo, err := reserveEditOutputPath(dir, now, "")
 	if err != nil {
 		t.Fatalf("reserveEditOutputPath: %v", err)
 	}
@@ -273,10 +273,224 @@ func TestReserveEditOutputPathNeverReusesExistingFile(t *testing.T) {
 	}
 }
 
+const editSafetyProbeJSON1080p = `{"streams":[{"codec_type":"video","duration":"2.500","width":1920,"height":1080,"sample_aspect_ratio":"1:1","display_aspect_ratio":"16:9"}],"format":{"duration":"2.500"}}`
+
+// stubEditPresetProbeAndEcho answers ffprobe with a 1080p stream fact and
+// captures every ffmpeg attempt before succeeding via the echo helper.
+func stubEditPresetProbeAndEcho(t *testing.T, app *App, ffmpegArgs *[][]string, probeCalls *int32) {
+	t.Helper()
+	stubEditFFmpegCommand(t, app, func(ctx context.Context, name string, args ...string) *exec.Cmd {
+		if strings.Contains(filepath.Base(name), "ffprobe") {
+			if probeCalls != nil {
+				atomic.AddInt32(probeCalls, 1)
+			}
+			return newEditSafetyHelperCommand(ctx, "", []string{
+				"EDIT_SAFETY_STDOUT=" + editSafetyProbeJSON1080p,
+				"EDIT_SAFETY_SKIP_OUTPUT=1",
+			}, args)
+		}
+		*ffmpegArgs = append(*ffmpegArgs, append([]string(nil), args...))
+		return newEditSafetyHelperCommand(ctx, "echo", []string{"EDIT_SAFETY_OUTPUT=ok"}, args)
+	})
+}
+
+func TestConcatEditClipsInvalidExportPresetFailsBeforeDisk(t *testing.T) {
+	app := newEditSafetyTestApp(t)
+	clips := writeEditSafetyClips(t, app.exeDir)
+	var calls int32
+	stubEditFFmpegCommand(t, app, func(ctx context.Context, _ string, args ...string) *exec.Cmd {
+		atomic.AddInt32(&calls, 1)
+		return newEditSafetyHelperCommand(ctx, "echo", nil, args)
+	})
+
+	cases := []struct {
+		name    string
+		request EditConcatRequest
+		want    string
+	}{
+		{"unknown preset", EditConcatRequest{Clips: clips, ExportPreset: "unknown_preset_xyz"}, "不支持的导出预设"},
+		{"bad vertical fit", EditConcatRequest{Clips: clips, ExportPreset: "douyin_vertical_1080p60", VerticalFit: "bogus"}, "不支持的竖屏构图"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := app.ConcatEditClips(tc.request); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error=%v want substring %q", err, tc.want)
+			}
+		})
+	}
+	if got := atomic.LoadInt32(&calls); got != 0 {
+		t.Fatalf("command factory calls=%d, want 0 (validation before prepare/probe)", got)
+	}
+	if items := app.getProduceHistorySnapshot().Items; len(items) != 0 {
+		t.Fatalf("invalid preset recorded history: %+v", items)
+	}
+	assertEditOutputDirEmpty(t, app)
+}
+
+func TestConcatEditClipsPlatformPresetSingleClipUsesFilterGraph(t *testing.T) {
+	app := newEditSafetyTestApp(t)
+	clips := writeEditSafetyClips(t, app.exeDir)[:1]
+	var ffmpegArgs [][]string
+	var probeCalls int32
+	stubEditPresetProbeAndEcho(t, app, &ffmpegArgs, &probeCalls)
+
+	out, err := app.ConcatEditClips(EditConcatRequest{
+		Clips:        clips,
+		ExportPreset: "douyin_vertical_1080p60",
+		VerticalFit:  "blur_bg",
+	})
+	if err != nil {
+		t.Fatalf("preset compose: %v", err)
+	}
+	if base := filepath.Base(out); !strings.HasPrefix(base, "edit_douyin_9x16_") || !strings.HasSuffix(base, ".mp4") {
+		t.Fatalf("preset output name=%q, want edit_douyin_9x16_<ts>_<rand>.mp4", base)
+	}
+	if got := atomic.LoadInt32(&probeCalls); got < 1 {
+		t.Fatalf("preset compose must force ffprobe stream facts, probe calls=%d", got)
+	}
+	if len(ffmpegArgs) != 1 {
+		t.Fatalf("ffmpeg attempts=%d want 1: %v", len(ffmpegArgs), ffmpegArgs)
+	}
+	joined := strings.Join(ffmpegArgs[0], " ")
+	for _, want := range []string{"-filter_complex", "overlay=0:608:format=auto", "setparams=color_primaries=bt709", "-maxrate 16000k", "-b:a 192k"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("ffmpeg args missing %q:\n%s", want, joined)
+		}
+	}
+	items := app.getProduceHistorySnapshot().Items
+	if len(items) != 1 || items[0].SourceLabel != "edit_timeline:douyin_vertical_1080p60" || items[0].VideoPath != out {
+		t.Fatalf("preset history=%+v", items)
+	}
+	entries, err := os.ReadDir(editSafetyOutputDir(app))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != filepath.Base(out) {
+		t.Fatalf("edit output directory=%v want only the published preset artifact", entryNames(entries))
+	}
+}
+
+func TestConcatEditClipsPlatformPresetLandscapeIgnoresVerticalFit(t *testing.T) {
+	app := newEditSafetyTestApp(t)
+	clips := writeEditSafetyClips(t, app.exeDir)
+	var ffmpegArgs [][]string
+	var probeCalls int32
+	stubEditPresetProbeAndEcho(t, app, &ffmpegArgs, &probeCalls)
+
+	out, err := app.ConcatEditClips(EditConcatRequest{
+		Clips:        clips,
+		ExportPreset: "bilibili_4k60",
+		VerticalFit:  "center_crop",
+	})
+	if err != nil {
+		t.Fatalf("bilibili preset compose: %v", err)
+	}
+	if base := filepath.Base(out); !strings.HasPrefix(base, "edit_bilibili_4k60_") {
+		t.Fatalf("preset output name=%q, want edit_bilibili_4k60_ prefix", base)
+	}
+	if len(ffmpegArgs) != 1 {
+		t.Fatalf("ffmpeg attempts=%d want 1", len(ffmpegArgs))
+	}
+	joined := strings.Join(ffmpegArgs[0], " ")
+	for _, want := range []string{"3840:2160", "-maxrate 40000k", "-bufsize 80000k", "-b:a 320k"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("ffmpeg args missing %q:\n%s", want, joined)
+		}
+	}
+	if strings.Contains(joined, "overlay=") {
+		t.Fatalf("landscape preset must not apply a vertical canvas:\n%s", joined)
+	}
+	items := app.getProduceHistorySnapshot().Items
+	if len(items) != 1 || items[0].SourceLabel != "edit_timeline:bilibili_4k60" {
+		t.Fatalf("preset history=%+v", items)
+	}
+}
+
+func TestConcatEditClipsPlatformPresetFailureCleansTaggedPlaceholder(t *testing.T) {
+	app := newEditSafetyTestApp(t)
+	clips := writeEditSafetyClips(t, app.exeDir)
+	stubEditFFmpegCommand(t, app, func(ctx context.Context, name string, args ...string) *exec.Cmd {
+		if strings.Contains(filepath.Base(name), "ffprobe") {
+			return newEditSafetyHelperCommand(ctx, "", []string{
+				"EDIT_SAFETY_STDOUT=" + editSafetyProbeJSON1080p,
+				"EDIT_SAFETY_SKIP_OUTPUT=1",
+			}, args)
+		}
+		return fakeFFmpegCommandFailContext(ctx, name, args...)
+	})
+
+	if _, err := app.ConcatEditClips(EditConcatRequest{
+		Clips:        clips[:1],
+		ExportPreset: "douyin_vertical_1080p60",
+		VerticalFit:  "blur_bg",
+	}); err == nil {
+		t.Fatal("expected preset compose failure")
+	}
+	if items := app.getProduceHistorySnapshot().Items; len(items) != 0 {
+		t.Fatalf("failed preset compose recorded history: %+v", items)
+	}
+	// The tagged reservation placeholder and the task temp dir are owned by
+	// the failed task; nothing (tagged or not) may remain.
+	assertEditOutputDirEmpty(t, app)
+}
+
+func TestReserveEditOutputPathFileTagNaming(t *testing.T) {
+	old := editOutputNameSuffix
+	editOutputNameSuffix = func() string { return "abc123" }
+	t.Cleanup(func() { editOutputNameSuffix = old })
+	now := time.Date(2026, 12, 12, 17, 30, 0, 0, time.UTC)
+	ts := now.Format("20060102_150405")
+
+	cases := []struct{ tag, want string }{
+		{"", "edit_" + ts + "_abc123.mp4"},
+		{"douyin_9x16", "edit_douyin_9x16_" + ts + "_abc123.mp4"},
+		{"DouYin 9x16!", "edit_douyin9x16_" + ts + "_abc123.mp4"},
+		{"!!!", "edit_" + ts + "_abc123.mp4"},
+	}
+	for _, tc := range cases {
+		dir := t.TempDir()
+		got, _, err := reserveEditOutputPath(dir, now, tc.tag)
+		if err != nil {
+			t.Fatalf("reserve(%q): %v", tc.tag, err)
+		}
+		if filepath.Base(got) != tc.want {
+			t.Fatalf("reserve(%q) name=%q want %q", tc.tag, filepath.Base(got), tc.want)
+		}
+	}
+}
+
+func TestEditComposeTaskPrepareWithFileTagCleanupPreservesForeign(t *testing.T) {
+	dir := t.TempDir()
+	foreign := filepath.Join(dir, "keep.mp4")
+	if err := os.WriteFile(foreign, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	task := &editComposeTask{workspaceRoot: dir}
+	if err := task.prepare(dir, "douyin_9x16"); err != nil {
+		t.Fatalf("prepare tagged: %v", err)
+	}
+	if base := filepath.Base(task.finalOutput); !strings.HasPrefix(base, "edit_douyin_9x16_") {
+		t.Fatalf("tagged placeholder=%q", base)
+	}
+	placeholder := task.finalOutput
+	tempDir := task.tempDir
+
+	task.cleanup()
+	if _, err := os.Stat(placeholder); !os.IsNotExist(err) {
+		t.Fatalf("cleanup left tagged placeholder: %v", err)
+	}
+	if _, err := os.Stat(tempDir); !os.IsNotExist(err) {
+		t.Fatalf("cleanup left task temp dir: %v", err)
+	}
+	if content, err := os.ReadFile(foreign); err != nil || string(content) != "keep" {
+		t.Fatalf("foreign file changed: %q, %v", content, err)
+	}
+}
+
 func TestEditComposeTaskCommitRefusesCanceledTask(t *testing.T) {
 	dir := t.TempDir()
 	task := &editComposeTask{workspaceRoot: dir}
-	if err := task.prepare(dir); err != nil {
+	if err := task.prepare(dir, ""); err != nil {
 		t.Fatalf("prepare: %v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -303,7 +517,7 @@ func TestEditComposeTaskCommitRefusesCanceledTask(t *testing.T) {
 func TestEditComposeTaskCleanupPreservesReplacedRegularFile(t *testing.T) {
 	dir := t.TempDir()
 	task := &editComposeTask{workspaceRoot: dir}
-	if err := task.prepare(dir); err != nil {
+	if err := task.prepare(dir, ""); err != nil {
 		t.Fatalf("prepare: %v", err)
 	}
 	tempDir := task.tempDir
@@ -326,7 +540,7 @@ func TestEditComposeTaskCleanupPreservesReplacedRegularFile(t *testing.T) {
 func TestEditComposeTaskCommitRefusesReplacedRegularFile(t *testing.T) {
 	dir := t.TempDir()
 	task := &editComposeTask{workspaceRoot: dir}
-	if err := task.prepare(dir); err != nil {
+	if err := task.prepare(dir, ""); err != nil {
 		t.Fatalf("prepare: %v", err)
 	}
 	tempDir := task.tempDir
@@ -365,7 +579,7 @@ func TestEditComposeTaskCommitRefusesReplacedSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 	task := &editComposeTask{workspaceRoot: dir}
-	if err := task.prepare(dir); err != nil {
+	if err := task.prepare(dir, ""); err != nil {
 		t.Fatalf("prepare: %v", err)
 	}
 	if err := os.Remove(task.finalOutput); err != nil {
@@ -419,7 +633,7 @@ func TestConcatEditClipsFailureLeavesNoArtifactOrHistory(t *testing.T) {
 func TestEditComposeTaskCommitFailureDoesNotPublishOrDeleteForeignPath(t *testing.T) {
 	dir := t.TempDir()
 	task := &editComposeTask{workspaceRoot: dir}
-	if err := task.prepare(dir); err != nil {
+	if err := task.prepare(dir, ""); err != nil {
 		t.Fatalf("prepare: %v", err)
 	}
 	// Replace this task's own placeholder with a directory: the identity

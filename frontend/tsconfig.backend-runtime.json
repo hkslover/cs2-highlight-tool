@@ -26,6 +26,7 @@
     "src/domains/production/snapshot.ts",
     "src/domains/production/storeCore.ts",
     "src/domains/edit/editDomain.ts",
+    "src/domains/edit/exportPresets.ts",
     "src/domains/edit/history.ts",
     "src/domains/debug/debugSessionCore.ts",
     "src/domains/debug/debugSettingsCore.ts",
