@@ -101,6 +101,16 @@
       :transition-mode="transitionMode"
       :transition-duration="transitionDuration"
       :opponent-fast-edit-enabled="opponentFastEditEnabled"
+      :export-platform="exportPlatform"
+      :export-preset-id="exportPresetId"
+      :vertical-fit-mode="verticalFitMode"
+      :export-platform-options="exportPlatformOptions"
+      :export-variant-options="exportVariantOptions"
+      :vertical-fit-options="verticalFitOptions"
+      :is-vertical-export-preset="isVerticalExportPreset"
+      :export-preset-summary="exportPresetSummary"
+      :export-preset-warning="exportPresetWarning"
+      :export-preset-hint="exportPresetHint"
       :compose-progress="composeProgress"
       :compose-percent="composePercent"
       :compose-progress-label="composeProgressLabel"
@@ -111,6 +121,9 @@
       @update:transition-mode="handleTransitionModeChange"
       @update:transition-duration="handleTransitionDurationChange"
       @update:opponent-fast-edit="handleOpponentFastEditChange"
+      @update:export-platform="handleExportPlatformChange"
+      @update:export-preset="handleExportPresetChange"
+      @update:vertical-fit="handleVerticalFitChange"
     />
   </section>
 </template>
@@ -132,6 +145,19 @@ const {
   transitionMode,
   transitionDuration,
   opponentFastEditEnabled,
+  exportPlatform,
+  exportPresetId,
+  verticalFitMode,
+  exportPlatformOptions,
+  exportVariantOptions,
+  verticalFitOptions,
+  isVerticalExportPreset,
+  exportPresetSummary,
+  exportPresetWarning,
+  exportPresetHint,
+  handleExportPlatformChange,
+  handleExportPresetChange,
+  handleVerticalFitChange,
   totalDuration,
   composeProgress,
   composePercent,
