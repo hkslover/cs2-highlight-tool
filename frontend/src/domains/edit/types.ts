@@ -25,4 +25,13 @@ export interface EditConcatTransitionPayload {
 export interface EditConcatRequestPayload {
   clips: EditConcatClipPayload[];
   transitions: EditConcatTransitionPayload[];
+  export_preset?: string;
+  vertical_fit?: string;
 }
+
+export type {
+  EditExportPlatform,
+  EditExportPresetId,
+  EditExportPresetMeta,
+  EditVerticalFitMode,
+} from "./exportPresets";

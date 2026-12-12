@@ -5,13 +5,21 @@ import type { ComposeProgressMessage, ProduceHistoryItem } from "@/shared/types"
 import type {
   EditConcatRequestPayload,
   EditConcatTransitionPayload,
+  EditExportPlatform,
+  EditExportPresetId,
   EditSequenceItem,
   EditTransitionMode,
+  EditVerticalFitMode,
 } from "./types";
 import {
   buildOpponentFastEditPlan,
   type EditTrimRange,
 } from "./fastEdit.js";
+import {
+  findExportPresetMeta,
+  getDefaultPresetIdForPlatform,
+  isVerticalExportPreset,
+} from "./exportPresets.js";
 
 const COMPOSE_PROGRESS_EVENT = "compose_progress";
 
@@ -28,6 +36,9 @@ export interface EditDomainState {
   transitionMode: Readonly<Ref<EditTransitionMode>>;
   transitionDuration: Readonly<Ref<number>>;
   opponentFastEditEnabled: Readonly<Ref<boolean>>;
+  exportPlatform: Readonly<Ref<EditExportPlatform>>;
+  exportPresetId: Readonly<Ref<EditExportPresetId>>;
+  verticalFitMode: Readonly<Ref<EditVerticalFitMode>>;
   totalDuration: ComputedRef<number>;
   composeProgress: Readonly<Ref<ComposeProgressMessage>>;
   composePercent: ComputedRef<number>;
@@ -44,6 +55,9 @@ export interface EditDomainController extends EditDomainState {
   setTransitionMode(mode: EditTransitionMode): void;
   setTransitionDuration(duration: number): void;
   setOpponentFastEditEnabled(enabled: boolean): void;
+  setExportPlatform(platform: EditExportPlatform): void;
+  setExportPresetId(presetId: EditExportPresetId): void;
+  setVerticalFitMode(mode: EditVerticalFitMode): void;
   resetForWorkspace(): void;
   setExportError(value: string): void;
   setExportPath(value: string): void;
@@ -98,6 +112,8 @@ export function buildEditConcatRequest(
   transitionMode: EditTransitionMode,
   transitionDuration: number,
   opponentFastEditEnabled = false,
+  exportPresetId: EditExportPresetId = "default",
+  verticalFitMode: EditVerticalFitMode = "blur_bg",
 ): EditConcatRequestPayload {
   const fastEditPlan = opponentFastEditEnabled
     ? buildOpponentFastEditPlan(sequenceItems)
@@ -127,7 +143,16 @@ export function buildEditConcatRequest(
       });
     }
   }
-  return { clips, transitions };
+  const request: EditConcatRequestPayload = { clips, transitions };
+  // The default path keeps the historical request body exactly; platform
+  // presets attach the canonical ID, and only vertical ones carry a fit.
+  if (exportPresetId !== "default") {
+    request.export_preset = exportPresetId;
+    if (isVerticalExportPreset(exportPresetId)) {
+      request.vertical_fit = verticalFitMode;
+    }
+  }
+  return request;
 }
 
 function isFastEditTransitionTooLong(
@@ -150,6 +175,9 @@ export function createEditDomain(runtime: EditDomainRuntime = defaultRuntime()):
   const transitionMode = ref<EditTransitionMode>("none");
   const transitionDuration = ref(0.3);
   const opponentFastEditEnabled = ref(false);
+  const exportPlatform = ref<EditExportPlatform>("default");
+  const exportPresetId = ref<EditExportPresetId>("default");
+  const verticalFitMode = ref<EditVerticalFitMode>("blur_bg");
   const composeProgress = ref<ComposeProgressMessage>(initialComposeProgress());
   const totalDuration = computed(() =>
     sequenceItems.value.reduce((sum, item) => sum + item.duration, 0),
@@ -258,6 +286,30 @@ export function createEditDomain(runtime: EditDomainRuntime = defaultRuntime()):
     opponentFastEditEnabled.value = !!enabled;
   }
 
+  function setExportPlatform(platform: EditExportPlatform) {
+    if (exporting.value) return;
+    exportPlatform.value = platform;
+    exportPresetId.value = getDefaultPresetIdForPlatform(platform);
+  }
+
+  function setExportPresetId(presetId: EditExportPresetId) {
+    if (exporting.value) return;
+    if (presetId === "default") {
+      exportPresetId.value = "default";
+      exportPlatform.value = "default";
+      return;
+    }
+    const meta = findExportPresetMeta(presetId);
+    if (!meta) return;
+    exportPresetId.value = meta.id;
+    exportPlatform.value = meta.platform;
+  }
+
+  function setVerticalFitMode(mode: EditVerticalFitMode) {
+    if (exporting.value) return;
+    verticalFitMode.value = mode;
+  }
+
   function setExportError(value: string) {
     exportError.value = value;
   }
@@ -276,6 +328,8 @@ export function createEditDomain(runtime: EditDomainRuntime = defaultRuntime()):
       transitionMode.value,
       transitionDuration.value,
       opponentFastEditEnabled.value,
+      exportPresetId.value,
+      verticalFitMode.value,
     );
   }
 
@@ -287,6 +341,9 @@ export function createEditDomain(runtime: EditDomainRuntime = defaultRuntime()):
     activeExportEpoch = undefined;
     sequenceItems.value = [];
     opponentFastEditEnabled.value = false;
+    exportPlatform.value = "default";
+    exportPresetId.value = "default";
+    verticalFitMode.value = "blur_bg";
     exporting.value = false;
     exportError.value = "";
     exportPath.value = "";
@@ -351,6 +408,9 @@ export function createEditDomain(runtime: EditDomainRuntime = defaultRuntime()):
     transitionMode,
     transitionDuration,
     opponentFastEditEnabled,
+    exportPlatform,
+    exportPresetId,
+    verticalFitMode,
     totalDuration,
     composeProgress,
     composePercent,
@@ -364,6 +424,9 @@ export function createEditDomain(runtime: EditDomainRuntime = defaultRuntime()):
     setTransitionMode,
     setTransitionDuration,
     setOpponentFastEditEnabled,
+    setExportPlatform,
+    setExportPresetId,
+    setVerticalFitMode,
     resetForWorkspace,
     setExportError,
     setExportPath,
