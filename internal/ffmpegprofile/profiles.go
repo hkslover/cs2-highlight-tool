@@ -124,6 +124,128 @@ func HLAEProfileByID(id string) (string, string, error) {
 	return profile.ID, profile.HLAEParams, nil
 }
 
+// IsH264ProfileID reports whether a profile (or encoder name) encodes H.264,
+// including the libx264 software fallback.
+func IsH264ProfileID(id string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(id))
+	if profile, ok := ProfileByID(normalized); ok {
+		return profile.Encoder == "libx264" || strings.HasPrefix(profile.Encoder, "h264_")
+	}
+	return normalized == "libx264" || strings.HasPrefix(normalized, "h264_")
+}
+
+// IsHEVCProfileID reports whether a profile (or encoder name) encodes HEVC.
+func IsHEVCProfileID(id string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(id))
+	if profile, ok := ProfileByID(normalized); ok {
+		return strings.HasPrefix(profile.Encoder, "hevc_")
+	}
+	return strings.HasPrefix(normalized, "hevc_")
+}
+
+// EditEncodeOptions carries optional platform-export encoding constraints.
+// The zero value reproduces BuildEditEncodeArgs exactly. When
+// MaxBitrateKbps > 0 the hardware profiles switch from constqp/cqp/q:v to a
+// VBR mode capped by -maxrate/-bufsize (the two must not be mixed), and the
+// software profile keeps CRF under the same VBV cap.
+type EditEncodeOptions struct {
+	TargetBitrateKbps int
+	MaxBitrateKbps    int
+	BufSizeKbps       int
+	GOP               int
+	ColorBT709        bool
+	HEVCTagHVC1       bool
+}
+
+// BuildEditEncodeArgsWithOptions builds edit encode args with optional VBV
+// bitrate caps, BT.709 colour tags and the HEVC hvc1 tag. Absent bitrates
+// default to Target = 3/4*Max, BufSize = 2*Max and GOP = 120. Without a
+// bitrate cap it starts from BuildEditEncodeArgs, applying only an explicit
+// GOP override plus the colour/tag tail.
+func BuildEditEncodeArgsWithOptions(profileID string, quality string, opts EditEncodeOptions) ([]string, error) {
+	if opts == (EditEncodeOptions{}) {
+		return BuildEditEncodeArgs(profileID, quality)
+	}
+	normalizedID := strings.ToLower(strings.TrimSpace(profileID))
+
+	if opts.MaxBitrateKbps > 0 {
+		args, err := buildCappedEditEncodeArgs(normalizedID, opts)
+		if err != nil {
+			return nil, err
+		}
+		return appendEditEncodeOptionTail(args, normalizedID, opts), nil
+	}
+
+	args, err := BuildEditEncodeArgs(profileID, quality)
+	if err != nil {
+		return nil, err
+	}
+	if opts.GOP > 0 {
+		args = withEditGOP(args, opts.GOP)
+	}
+	return appendEditEncodeOptionTail(args, normalizedID, opts), nil
+}
+
+func buildCappedEditEncodeArgs(profileID string, opts EditEncodeOptions) ([]string, error) {
+	targetKbps := opts.TargetBitrateKbps
+	if targetKbps <= 0 {
+		targetKbps = opts.MaxBitrateKbps * 3 / 4
+	}
+	bufSizeKbps := opts.BufSizeKbps
+	if bufSizeKbps <= 0 {
+		bufSizeKbps = 2 * opts.MaxBitrateKbps
+	}
+	gop := opts.GOP
+	if gop <= 0 {
+		gop = 120
+	}
+	target := fmt.Sprintf("%dk", targetKbps)
+	maxrate := fmt.Sprintf("%dk", opts.MaxBitrateKbps)
+	bufsize := fmt.Sprintf("%dk", bufSizeKbps)
+	gopValue := fmt.Sprintf("%d", gop)
+
+	switch profileID {
+	case UserPresetC1:
+		return []string{"-c:v", "libx264", "-preset", "fast", "-crf", "17", "-maxrate", maxrate, "-bufsize", bufsize, "-g", gopValue, "-profile:v", "high", "-pix_fmt", "yuv420p"}, nil
+	case internalPresetN1H264:
+		return []string{"-c:v", "h264_nvenc", "-preset", "medium", "-tune", "hq", "-rc", "vbr", "-b:v", target, "-maxrate", maxrate, "-bufsize", bufsize, "-g", gopValue, "-profile:v", "high", "-pix_fmt", "yuv420p"}, nil
+	case internalPresetA1H264:
+		return []string{"-c:v", "h264_amf", "-usage", "0", "-quality", "0", "-rc", "vbr_peak", "-b:v", target, "-maxrate", maxrate, "-bufsize", bufsize, "-g", gopValue, "-profile:v", "high", "-pix_fmt", "yuv420p"}, nil
+	case internalPresetI1H264:
+		return []string{"-c:v", "h264_qsv", "-preset", "veryfast", "-b:v", target, "-maxrate", maxrate, "-bufsize", bufsize, "-g", gopValue, "-profile:v", "high", "-pix_fmt", "nv12"}, nil
+	case UserPresetN1:
+		return []string{"-c:v", "hevc_nvenc", "-preset", "medium", "-tune", "hq", "-rc", "vbr", "-b:v", target, "-maxrate", maxrate, "-bufsize", bufsize, "-g", gopValue, "-pix_fmt", "yuv420p"}, nil
+	case UserPresetA1:
+		return []string{"-c:v", "hevc_amf", "-usage", "0", "-quality", "0", "-rc", "vbr_peak", "-b:v", target, "-maxrate", maxrate, "-bufsize", bufsize, "-g", gopValue, "-pix_fmt", "yuv420p"}, nil
+	case UserPresetI1:
+		return []string{"-c:v", "hevc_qsv", "-preset", "veryfast", "-b:v", target, "-maxrate", maxrate, "-bufsize", bufsize, "-g", gopValue, "-pix_fmt", "nv12"}, nil
+	default:
+		return nil, fmt.Errorf("不支持的剪辑编码预设: %s", profileID)
+	}
+}
+
+func appendEditEncodeOptionTail(args []string, profileID string, opts EditEncodeOptions) []string {
+	out := append([]string(nil), args...)
+	if opts.ColorBT709 {
+		out = append(out, "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv")
+	}
+	if opts.HEVCTagHVC1 && IsHEVCProfileID(profileID) {
+		out = append(out, "-tag:v", "hvc1")
+	}
+	return out
+}
+
+func withEditGOP(args []string, gop int) []string {
+	value := fmt.Sprintf("%d", gop)
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == "-g" {
+			args[i+1] = value
+			return args
+		}
+	}
+	return append(args, "-g", value)
+}
+
 func BuildEditEncodeArgs(profileID string, quality string) ([]string, error) {
 	profileID = strings.ToLower(strings.TrimSpace(profileID))
 	quality = NormalizeEditQuality(quality)

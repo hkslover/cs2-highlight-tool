@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -121,6 +122,275 @@ func TestBuildRetryChain_ManualIncludesUserPresetEvenIfDetectionSaysUnavailable(
 	}
 	if manual[0].ID != UserPresetN1 || manual[1].ID != internalPresetN1H264 || manual[2].ID != UserPresetC1 {
 		t.Fatalf("manual retry chain = %+v", manual)
+	}
+}
+
+func profileIDs(profiles []Profile) []string {
+	ids := make([]string, 0, len(profiles))
+	for _, p := range profiles {
+		ids = append(ids, p.ID)
+	}
+	return ids
+}
+
+func TestNormalizeCodecPreference(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"", CodecPreferenceAny},
+		{"any", CodecPreferenceAny},
+		{" ANY ", CodecPreferenceAny},
+		{"h264", CodecPreferenceH264},
+		{" H264 ", CodecPreferenceH264},
+		{"hevc", CodecPreferenceHEVC},
+		{"HEVC", CodecPreferenceHEVC},
+		{"bad", CodecPreferenceAny},
+	}
+	for _, tc := range cases {
+		if got := NormalizeCodecPreference(tc.in); got != tc.want {
+			t.Fatalf("NormalizeCodecPreference(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestIsH264AndHEVCProfileID(t *testing.T) {
+	for _, id := range []string{UserPresetC1, internalPresetN1H264, internalPresetA1H264, internalPresetI1H264, "h264_nvenc", "LIBX264"} {
+		if !IsH264ProfileID(id) || IsHEVCProfileID(id) {
+			t.Fatalf("IsH264ProfileID(%q) classification wrong", id)
+		}
+	}
+	for _, id := range []string{UserPresetN1, UserPresetA1, UserPresetI1, "hevc_qsv"} {
+		if !IsHEVCProfileID(id) || IsH264ProfileID(id) {
+			t.Fatalf("IsHEVCProfileID(%q) classification wrong", id)
+		}
+	}
+	if IsH264ProfileID("bad") || IsHEVCProfileID("bad") || IsH264ProfileID("") {
+		t.Fatalf("unknown profile must be neither H264 nor HEVC")
+	}
+}
+
+func TestResolveOrderWithCodec(t *testing.T) {
+	cases := []struct {
+		name string
+		user string
+		pref string
+		want []string
+	}{
+		{"any auto", UserPresetAuto, CodecPreferenceAny, DefaultAutoResolveOrder()},
+		{"unknown pref auto", UserPresetAuto, "bad", DefaultAutoResolveOrder()},
+		{"any manual", UserPresetN1, "", ManualResolveOrder(UserPresetN1)},
+		{"h264 auto", UserPresetAuto, CodecPreferenceH264, []string{internalPresetN1H264, internalPresetA1H264, internalPresetI1H264, UserPresetC1}},
+		{"h264 n1", UserPresetN1, CodecPreferenceH264, []string{internalPresetN1H264, UserPresetC1}},
+		{"h264 a1", UserPresetA1, CodecPreferenceH264, []string{internalPresetA1H264, UserPresetC1}},
+		{"h264 i1", UserPresetI1, CodecPreferenceH264, []string{internalPresetI1H264, UserPresetC1}},
+		{"h264 c1", UserPresetC1, CodecPreferenceH264, []string{UserPresetC1}},
+		{"hevc auto", UserPresetAuto, CodecPreferenceHEVC, []string{UserPresetN1, UserPresetA1, UserPresetI1, UserPresetC1}},
+		{"hevc n1", UserPresetN1, CodecPreferenceHEVC, []string{UserPresetN1, UserPresetC1}},
+		{"hevc c1", UserPresetC1, CodecPreferenceHEVC, []string{UserPresetC1}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ResolveOrderWithCodec(tc.user, tc.pref); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("ResolveOrderWithCodec(%q,%q) = %v, want %v", tc.user, tc.pref, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestBuildRetryChainWithCodec_H264(t *testing.T) {
+	allCaps := CapabilitiesFromEncoders([]string{"hevc_nvenc", "hevc_amf", "hevc_qsv", "h264_nvenc", "h264_amf", "h264_qsv", "libx264"})
+	if got, want := profileIDs(BuildRetryChainWithCodec(UserPresetAuto, allCaps, CodecPreferenceH264)), []string{internalPresetN1H264, internalPresetA1H264, internalPresetI1H264, UserPresetC1}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("auto full caps = %v, want %v", got, want)
+	}
+
+	nvencOnly := CapabilitiesFromEncoders([]string{"h264_nvenc", "libx264"})
+	if got, want := profileIDs(BuildRetryChainWithCodec(UserPresetAuto, nvencOnly, CodecPreferenceH264)), []string{internalPresetN1H264, UserPresetC1}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("auto nvenc only = %v, want %v", got, want)
+	}
+
+	cpuOnly := CapabilitiesFromEncoders([]string{"libx264"})
+	if got, want := profileIDs(BuildRetryChainWithCodec(UserPresetAuto, cpuOnly, CodecPreferenceH264)), []string{UserPresetC1}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("auto cpu only = %v, want %v", got, want)
+	}
+
+	// Manual presets are not filtered by capabilities, mirroring BuildRetryChain.
+	manualCases := []struct {
+		user string
+		want []string
+	}{
+		{UserPresetN1, []string{internalPresetN1H264, UserPresetC1}},
+		{UserPresetA1, []string{internalPresetA1H264, UserPresetC1}},
+		{UserPresetI1, []string{internalPresetI1H264, UserPresetC1}},
+		{UserPresetC1, []string{UserPresetC1}},
+	}
+	for _, tc := range manualCases {
+		if got := profileIDs(BuildRetryChainWithCodec(tc.user, cpuOnly, CodecPreferenceH264)); !reflect.DeepEqual(got, tc.want) {
+			t.Fatalf("manual %s = %v, want %v", tc.user, got, tc.want)
+		}
+	}
+
+	// Any (and unknown preferences) delegate to the historical chain, which
+	// itself delegates to the codec-aware builder.
+	if got, want := profileIDs(BuildRetryChainWithCodec(UserPresetAuto, allCaps, CodecPreferenceAny)), profileIDs(BuildRetryChain(UserPresetAuto, allCaps)); !reflect.DeepEqual(got, want) {
+		t.Fatalf("any pref = %v, want historical %v", got, want)
+	}
+	if got, want := profileIDs(BuildRetryChainWithCodec(UserPresetN1, allCaps, "bad")), profileIDs(BuildRetryChain(UserPresetN1, allCaps)); !reflect.DeepEqual(got, want) {
+		t.Fatalf("unknown pref = %v, want historical %v", got, want)
+	}
+}
+
+func argsHasPair(args []string, key string, value string) bool {
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == key && args[i+1] == value {
+			return true
+		}
+	}
+	return false
+}
+
+func argsHasToken(args []string, token string) bool {
+	for _, a := range args {
+		if a == token {
+			return true
+		}
+	}
+	return false
+}
+
+func countToken(args []string, token string) int {
+	n := 0
+	for _, a := range args {
+		if a == token {
+			n++
+		}
+	}
+	return n
+}
+
+var allEditProfileIDs = []string{
+	UserPresetC1, UserPresetN1, UserPresetA1, UserPresetI1,
+	internalPresetN1H264, internalPresetA1H264, internalPresetI1H264,
+}
+
+func TestBuildEditEncodeArgsWithOptions_ZeroValueDelegates(t *testing.T) {
+	for _, id := range allEditProfileIDs {
+		want, err := BuildEditEncodeArgs(id, EditQualityHigh)
+		if err != nil {
+			t.Fatalf("BuildEditEncodeArgs(%s): %v", id, err)
+		}
+		got, err := BuildEditEncodeArgsWithOptions(id, EditQualityHigh, EditEncodeOptions{})
+		if err != nil {
+			t.Fatalf("BuildEditEncodeArgsWithOptions(%s): %v", id, err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("zero options for %s = %v, want %v", id, got, want)
+		}
+	}
+	if _, err := BuildEditEncodeArgsWithOptions("bad", EditQualityHigh, EditEncodeOptions{}); err == nil {
+		t.Fatalf("unknown profile with zero options must error")
+	}
+	if _, err := BuildEditEncodeArgsWithOptions("bad", EditQualityHigh, EditEncodeOptions{MaxBitrateKbps: 16000}); err == nil {
+		t.Fatalf("unknown profile with capped options must error")
+	}
+}
+
+func TestBuildEditEncodeArgsWithOptions_CappedBitrate(t *testing.T) {
+	opts := EditEncodeOptions{TargetBitrateKbps: 12000, MaxBitrateKbps: 16000, BufSizeKbps: 32000, GOP: 120, ColorBT709: true, HEVCTagHVC1: true}
+	cases := []struct {
+		id        string
+		encoder   string
+		pairs     [][2]string
+		forbidden []string // tokens that must not appear anywhere
+	}{
+		{UserPresetC1, "libx264", [][2]string{{"-crf", "17"}, {"-maxrate", "16000k"}, {"-bufsize", "32000k"}, {"-g", "120"}, {"-profile:v", "high"}, {"-pix_fmt", "yuv420p"}}, []string{"-b:v", "-tag:v", "-rc"}},
+		{internalPresetN1H264, "h264_nvenc", [][2]string{{"-rc", "vbr"}, {"-b:v", "12000k"}, {"-maxrate", "16000k"}, {"-bufsize", "32000k"}, {"-g", "120"}, {"-profile:v", "high"}, {"-pix_fmt", "yuv420p"}}, []string{"constqp", "-qp", "-tag:v"}},
+		{internalPresetA1H264, "h264_amf", [][2]string{{"-rc", "vbr_peak"}, {"-b:v", "12000k"}, {"-maxrate", "16000k"}, {"-bufsize", "32000k"}, {"-g", "120"}, {"-profile:v", "high"}, {"-pix_fmt", "yuv420p"}}, []string{"cqp", "-qp", "-tag:v"}},
+		{internalPresetI1H264, "h264_qsv", [][2]string{{"-b:v", "12000k"}, {"-maxrate", "16000k"}, {"-bufsize", "32000k"}, {"-g", "120"}, {"-profile:v", "high"}, {"-pix_fmt", "nv12"}}, []string{"-q:v", "-tag:v"}},
+		{UserPresetN1, "hevc_nvenc", [][2]string{{"-rc", "vbr"}, {"-b:v", "12000k"}, {"-maxrate", "16000k"}, {"-bufsize", "32000k"}, {"-g", "120"}, {"-pix_fmt", "yuv420p"}, {"-tag:v", "hvc1"}}, []string{"constqp", "-qp", "-profile:v"}},
+		{UserPresetA1, "hevc_amf", [][2]string{{"-rc", "vbr_peak"}, {"-b:v", "12000k"}, {"-maxrate", "16000k"}, {"-bufsize", "32000k"}, {"-g", "120"}, {"-pix_fmt", "yuv420p"}, {"-tag:v", "hvc1"}}, []string{"cqp", "-qp", "-profile:v"}},
+		{UserPresetI1, "hevc_qsv", [][2]string{{"-b:v", "12000k"}, {"-maxrate", "16000k"}, {"-bufsize", "32000k"}, {"-g", "120"}, {"-pix_fmt", "nv12"}, {"-tag:v", "hvc1"}}, []string{"-q:v", "-profile:v"}},
+	}
+	colorPairs := [][2]string{{"-colorspace", "bt709"}, {"-color_primaries", "bt709"}, {"-color_trc", "bt709"}, {"-color_range", "tv"}}
+	for _, tc := range cases {
+		t.Run(tc.id, func(t *testing.T) {
+			args, err := BuildEditEncodeArgsWithOptions(tc.id, EditQualityHigh, opts)
+			if err != nil {
+				t.Fatalf("BuildEditEncodeArgsWithOptions(%s): %v", tc.id, err)
+			}
+			if !argsHasPair(args, "-c:v", tc.encoder) {
+				t.Fatalf("%s args missing encoder %s: %v", tc.id, tc.encoder, args)
+			}
+			for _, pair := range append(append([][2]string{}, tc.pairs...), colorPairs...) {
+				if !argsHasPair(args, pair[0], pair[1]) {
+					t.Fatalf("%s args missing pair %v: %v", tc.id, pair, args)
+				}
+			}
+			for _, tok := range tc.forbidden {
+				if argsHasToken(args, tok) {
+					t.Fatalf("%s args must not contain %q: %v", tc.id, tok, args)
+				}
+			}
+		})
+	}
+}
+
+func TestBuildEditEncodeArgsWithOptions_CappedDefaults(t *testing.T) {
+	args, err := BuildEditEncodeArgsWithOptions(internalPresetN1H264, EditQualityHigh, EditEncodeOptions{MaxBitrateKbps: 16000})
+	if err != nil {
+		t.Fatalf("defaults: %v", err)
+	}
+	for _, pair := range [][2]string{{"-b:v", "12000k"}, {"-maxrate", "16000k"}, {"-bufsize", "32000k"}, {"-g", "120"}} {
+		if !argsHasPair(args, pair[0], pair[1]) {
+			t.Fatalf("default capped args missing %v: %v", pair, args)
+		}
+	}
+	// Explicit GOP overrides the default in capped mode.
+	args, err = BuildEditEncodeArgsWithOptions(internalPresetN1H264, EditQualityHigh, EditEncodeOptions{MaxBitrateKbps: 16000, GOP: 60})
+	if err != nil {
+		t.Fatalf("explicit gop: %v", err)
+	}
+	if !argsHasPair(args, "-g", "60") || countToken(args, "-g") != 1 {
+		t.Fatalf("explicit gop args = %v", args)
+	}
+}
+
+func TestBuildEditEncodeArgsWithOptions_UncappedTailAndGOP(t *testing.T) {
+	// Colour/tag only: base args plus tail; hvc1 only for HEVC profiles.
+	base, err := BuildEditEncodeArgs(UserPresetN1, EditQualityHigh)
+	if err != nil {
+		t.Fatalf("base: %v", err)
+	}
+	got, err := BuildEditEncodeArgsWithOptions(UserPresetN1, EditQualityHigh, EditEncodeOptions{ColorBT709: true, HEVCTagHVC1: true})
+	if err != nil {
+		t.Fatalf("tail: %v", err)
+	}
+	if !reflect.DeepEqual(got[:len(base)], base) {
+		t.Fatalf("uncapped args must keep base prefix: got %v base %v", got, base)
+	}
+	if !argsHasPair(got, "-colorspace", "bt709") || !argsHasPair(got, "-tag:v", "hvc1") {
+		t.Fatalf("uncapped tail missing colour/tag: %v", got)
+	}
+
+	got, err = BuildEditEncodeArgsWithOptions(internalPresetN1H264, EditQualityHigh, EditEncodeOptions{ColorBT709: true, HEVCTagHVC1: true})
+	if err != nil {
+		t.Fatalf("h264 tail: %v", err)
+	}
+	if argsHasToken(got, "-tag:v") {
+		t.Fatalf("hvc1 tag must not be added to H264 profiles: %v", got)
+	}
+
+	// GOP only: replaced in place when present, appended for AMF (no -g in base).
+	got, err = BuildEditEncodeArgsWithOptions(UserPresetN1, EditQualityHigh, EditEncodeOptions{GOP: 60})
+	if err != nil {
+		t.Fatalf("gop replace: %v", err)
+	}
+	if !argsHasPair(got, "-g", "60") || countToken(got, "-g") != 1 {
+		t.Fatalf("gop replace args = %v", got)
+	}
+	got, err = BuildEditEncodeArgsWithOptions(UserPresetA1, EditQualityHigh, EditEncodeOptions{GOP: 60})
+	if err != nil {
+		t.Fatalf("gop append: %v", err)
+	}
+	if !argsHasPair(got, "-g", "60") || countToken(got, "-g") != 1 {
+		t.Fatalf("gop append args = %v", got)
 	}
 }
 

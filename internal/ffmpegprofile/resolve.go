@@ -25,6 +25,14 @@ const (
 	VideoPresetStatusPending = "pending"
 )
 
+// Codec preferences narrow the automatic/manual retry order to one encoder
+// family before the libx264 (c1) fallback. Any is the historical behaviour.
+const (
+	CodecPreferenceAny  = "any"
+	CodecPreferenceH264 = "h264"
+	CodecPreferenceHEVC = "hevc"
+)
+
 // ResolveVideoPreset resolves the same effective profile used by recording and
 // editing, while preserving the user's requested preset. A missing detection
 // cache still returns the c1 runtime fallback, but marks it as pending so the
@@ -113,9 +121,65 @@ func ResolveProfile(userPreset string, caps Capabilities) Resolution {
 	return Resolution{RequestedPreset: normalized, SelectedProfile: fallback, TriedProfileIDs: tried}
 }
 
+// NormalizeCodecPreference folds empty/unknown values into CodecPreferenceAny.
+func NormalizeCodecPreference(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case CodecPreferenceH264:
+		return CodecPreferenceH264
+	case CodecPreferenceHEVC:
+		return CodecPreferenceHEVC
+	default:
+		return CodecPreferenceAny
+	}
+}
+
+// ResolveOrderWithCodec returns the profile attempt order for a codec
+// preference. CodecPreferenceAny keeps the historical ResolveOrder exactly;
+// H264/HEVC restrict hardware attempts to that family (manual presets map to
+// their same-vendor profile in the family) and always end with c1.
+func ResolveOrderWithCodec(userPreset string, codecPref string) []string {
+	switch NormalizeCodecPreference(codecPref) {
+	case CodecPreferenceH264:
+		switch NormalizeUserPreset(userPreset) {
+		case UserPresetN1:
+			return []string{internalPresetN1H264, UserPresetC1}
+		case UserPresetA1:
+			return []string{internalPresetA1H264, UserPresetC1}
+		case UserPresetI1:
+			return []string{internalPresetI1H264, UserPresetC1}
+		case UserPresetC1:
+			return []string{UserPresetC1}
+		default:
+			return []string{internalPresetN1H264, internalPresetA1H264, internalPresetI1H264, UserPresetC1}
+		}
+	case CodecPreferenceHEVC:
+		switch NormalizeUserPreset(userPreset) {
+		case UserPresetN1:
+			return []string{UserPresetN1, UserPresetC1}
+		case UserPresetA1:
+			return []string{UserPresetA1, UserPresetC1}
+		case UserPresetI1:
+			return []string{UserPresetI1, UserPresetC1}
+		case UserPresetC1:
+			return []string{UserPresetC1}
+		default:
+			return []string{UserPresetN1, UserPresetA1, UserPresetI1, UserPresetC1}
+		}
+	default:
+		return ResolveOrder(userPreset)
+	}
+}
+
 func BuildRetryChain(userPreset string, caps Capabilities) []Profile {
+	return BuildRetryChainWithCodec(userPreset, caps, CodecPreferenceAny)
+}
+
+// BuildRetryChainWithCodec is BuildRetryChain over ResolveOrderWithCodec:
+// auto requests with detected capabilities are filtered to available
+// encoders, manual requests keep their preset, and c1 is always present.
+func BuildRetryChainWithCodec(userPreset string, caps Capabilities, codecPref string) []Profile {
 	normalized := NormalizeUserPreset(userPreset)
-	order := ResolveOrder(normalized)
+	order := ResolveOrderWithCodec(normalized, codecPref)
 	out := make([]Profile, 0, len(order))
 	seen := make(map[string]struct{}, len(order))
 	filterByCaps := normalized == UserPresetAuto && !caps.IsEmpty()
