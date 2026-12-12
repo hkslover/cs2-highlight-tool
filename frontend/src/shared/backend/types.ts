@@ -65,6 +65,8 @@ export interface EditConcatTransition {
 export interface EditConcatRequest {
   clips: EditConcatClip[];
   transitions: EditConcatTransition[];
+  export_preset?: string;
+  vertical_fit?: string;
 }
 
 /** The request shape generated for `SaveClipActionSettings`. */

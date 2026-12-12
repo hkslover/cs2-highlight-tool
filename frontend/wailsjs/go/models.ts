@@ -508,6 +508,8 @@ export namespace app {
 	export class EditConcatRequest {
 	    clips: EditConcatClip[];
 	    transitions: EditConcatTransition[];
+	    export_preset?: string;
+	    vertical_fit?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new EditConcatRequest(source);
@@ -517,6 +519,8 @@ export namespace app {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.clips = this.convertValues(source["clips"], EditConcatClip);
 	        this.transitions = this.convertValues(source["transitions"], EditConcatTransition);
+	        this.export_preset = source["export_preset"];
+	        this.vertical_fit = source["vertical_fit"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1899,16 +1903,16 @@ export namespace fivee {
 }
 
 export namespace matches {
-
+	
 	export class ImportRequest {
 	    match_id: number;
 	    demo_link: string;
 	    match_url: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new ImportRequest(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.match_id = source["match_id"];
@@ -1927,11 +1931,11 @@ export namespace matches {
 	    match_date: string;
 	    match_time: string;
 	    demo_link: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new MatchItem(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.match_id = source["match_id"];
@@ -1953,11 +1957,11 @@ export namespace matches {
 	    total: number;
 	    totalPages: number;
 	    hasNext: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new MatchListResult(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.data = this.convertValues(source["data"], MatchItem);
@@ -1967,7 +1971,7 @@ export namespace matches {
 	        this.totalPages = source["totalPages"];
 	        this.hasNext = source["hasNext"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
