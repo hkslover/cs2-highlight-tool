@@ -26,8 +26,10 @@ type EditConcatTransition struct {
 }
 
 type EditConcatRequest struct {
-	Clips       []EditConcatClip       `json:"clips"`
-	Transitions []EditConcatTransition `json:"transitions"`
+	Clips        []EditConcatClip       `json:"clips"`
+	Transitions  []EditConcatTransition `json:"transitions"`
+	ExportPreset string                 `json:"export_preset,omitempty"`
+	VerticalFit  string                 `json:"vertical_fit,omitempty"`
 }
 
 // Aliases keep existing App boundary tests and call sites source-compatible;
@@ -63,6 +65,13 @@ func (a *App) ConcatEditClips(request EditConcatRequest) (string, error) {
 		return "", err
 	}
 
+	// Resolve the platform preset before any filesystem work: an unknown
+	// preset or vertical fit fails without reserving an output or history.
+	preset, verticalFit, err := editdomain.ResolveExportPreset(request.ExportPreset, request.VerticalFit)
+	if err != nil {
+		return "", err
+	}
+
 	outputDir, ffmpegExe, encode := a.resolveEditOutputPaths()
 	if ffmpegExe == "" {
 		return "", fmt.Errorf("ffmpeg not found")
@@ -70,7 +79,12 @@ func (a *App) ConcatEditClips(request EditConcatRequest) (string, error) {
 	if _, err := os.Stat(ffmpegExe); err != nil {
 		return "", fmt.Errorf("ffmpeg not found at %s", ffmpegExe)
 	}
-	if err := task.prepare(outputDir); err != nil {
+	encode.ExportPreset = preset
+	encode.VerticalFit = verticalFit
+	if !preset.IsDefault() && preset.FPS > 0 {
+		encode.FPS = preset.FPS
+	}
+	if err := task.prepare(outputDir, preset.FileTag); err != nil {
 		return "", err
 	}
 
@@ -81,13 +95,16 @@ func (a *App) ConcatEditClips(request EditConcatRequest) (string, error) {
 			break
 		}
 	}
-	resolvedClips, err := a.resolveEditClips(task.ctx, request.Clips, len(transitionByIndex) > 0 || needsTrimProbe)
+	// A platform preset always needs probed stream facts (base canvas) and
+	// the filter-graph path, even for a single untrimmed clip.
+	needsFullGraph := len(transitionByIndex) > 0 || needsTrimProbe || !preset.IsDefault()
+	resolvedClips, err := a.resolveEditClips(task.ctx, request.Clips, needsFullGraph)
 	if err != nil {
 		return "", err
 	}
 
 	tracker := newComposeProgressTracker(a, editComposeStageCount(len(resolvedClips), len(transitionByIndex) > 0))
-	if len(transitionByIndex) == 0 && !hasEditTrim(resolvedClips) {
+	if !needsFullGraph && !hasEditTrim(resolvedClips) {
 		if _, err := concatSimple(a, task.ctx, ffmpegExe, resolvedClips, filepath.Join(task.tempDir, "concat.txt"), task.tempOutput, encode, tracker); err != nil {
 			tracker.fail(err)
 			return "", err
@@ -114,7 +131,7 @@ func (a *App) ConcatEditClips(request EditConcatRequest) (string, error) {
 		return "", err
 	}
 
-	a.addEditedHistoryEntry(task.finalOutput, "edit_timeline")
+	a.addEditedHistoryEntry(task.finalOutput, editHistorySourceLabel(preset))
 	tracker.complete()
 	return task.finalOutput, nil
 }
@@ -255,6 +272,16 @@ func editClipSampleAspectRatio(clip resolvedEditClip) string {
 
 func alignToFrameGrid(seconds float64, fps int) float64 {
 	return editdomain.AlignToFrameGrid(seconds, fps)
+}
+
+// editHistorySourceLabel keeps the historical "edit_timeline" label for the
+// default path and records the canonical preset ID otherwise, e.g.
+// "edit_timeline:douyin_vertical_1080p60" for history-drawer tagging.
+func editHistorySourceLabel(preset editdomain.ExportPresetSpec) string {
+	if preset.IsDefault() {
+		return "edit_timeline"
+	}
+	return "edit_timeline:" + preset.ID
 }
 
 func concatSimple(app *App, ctx context.Context, ffmpegExe string, clips []resolvedEditClip, listPath, outputPath string, encode editEncodeSettings, tracker *composeProgressTracker) ([]byte, error) {
