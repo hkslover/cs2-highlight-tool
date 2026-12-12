@@ -485,6 +485,12 @@ func TestLoadOrCreate_FillsClipActionSettingsForLegacyConfig(t *testing.T) {
 	if cfg.DisableClouds {
 		t.Fatalf("disable_clouds should default to false")
 	}
+	if cfg.LeftHandViewModel {
+		t.Fatalf("left_hand_viewmodel should default to false")
+	}
+	if cfg.DisableProjectileGlow {
+		t.Fatalf("disable_projectile_glow should default to false")
+	}
 
 	saved, err := os.ReadFile(path)
 	if err != nil {
@@ -519,6 +525,12 @@ func TestLoadOrCreate_FillsClipActionSettingsForLegacyConfig(t *testing.T) {
 	}
 	if !strings.Contains(string(saved), "disable_clouds") {
 		t.Fatalf("saved config should contain disable_clouds, got: %s", string(saved))
+	}
+	if !strings.Contains(string(saved), "left_hand_viewmodel") {
+		t.Fatalf("saved config should contain left_hand_viewmodel, got: %s", string(saved))
+	}
+	if !strings.Contains(string(saved), "disable_projectile_glow") {
+		t.Fatalf("saved config should contain disable_projectile_glow, got: %s", string(saved))
 	}
 }
 
@@ -576,12 +588,18 @@ func TestLoadOrCreate_LegacyConfigBackfillsRecordingFieldDefaults(t *testing.T) 
 	if cfg.DisableClouds {
 		t.Fatalf("legacy config should default disable_clouds to false")
 	}
+	if cfg.LeftHandViewModel {
+		t.Fatalf("legacy config should default left_hand_viewmodel to false")
+	}
+	if cfg.DisableProjectileGlow {
+		t.Fatalf("legacy config should default disable_projectile_glow to false")
+	}
 
 	saved, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(saved), "sky_blackout") || !strings.Contains(string(saved), "disable_clouds") || !strings.Contains(string(saved), "kill_feed_lifetime") || !strings.Contains(string(saved), "block_kill_feed") || !strings.Contains(string(saved), "pov_kill_feed_only") {
+	if !strings.Contains(string(saved), "sky_blackout") || !strings.Contains(string(saved), "disable_clouds") || !strings.Contains(string(saved), "kill_feed_lifetime") || !strings.Contains(string(saved), "block_kill_feed") || !strings.Contains(string(saved), "pov_kill_feed_only") || !strings.Contains(string(saved), "left_hand_viewmodel") || !strings.Contains(string(saved), "disable_projectile_glow") {
 		t.Fatalf("saved config should contain new recording fields, got: %s", string(saved))
 	}
 }

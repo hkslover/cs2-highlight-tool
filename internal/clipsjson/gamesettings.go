@@ -12,19 +12,21 @@ import (
 // ClipSettings JSON field names so the frontend can map plan rows to its draft
 // without repeating any command knowledge.
 const (
-	GameSettingKeyPovRadarEnabled   = "pov_radar_enabled"
-	GameSettingKeySkyBlackout       = "sky_blackout"
-	GameSettingKeyDisableClouds     = "disable_clouds"
-	GameSettingKeyHideAllUI         = "hide_all_ui"
-	GameSettingKeyHidePlayerAvatars = "hide_player_avatars"
-	GameSettingKeyHideChatMessages  = "hide_chat_messages"
-	GameSettingKeySpecShowXray      = "enable_spec_show_xray_zero"
-	GameSettingKeyEnableVoice       = "enable_voice"
-	GameSettingKeyUseShoulderCamera = "use_shoulder_camera"
-	GameSettingKeyKillFeedLifetime  = "kill_feed_lifetime"
-	GameSettingKeyPovKillFeedOnly   = "pov_kill_feed_only"
-	GameSettingKeyBlockKillFeed     = "block_kill_feed"
-	GameSettingKeyNoFlashStrength   = "noflash_strength"
+	GameSettingKeyPovRadarEnabled       = "pov_radar_enabled"
+	GameSettingKeySkyBlackout           = "sky_blackout"
+	GameSettingKeyDisableClouds         = "disable_clouds"
+	GameSettingKeyLeftHandViewModel     = "left_hand_viewmodel"
+	GameSettingKeyDisableProjectileGlow = "disable_projectile_glow"
+	GameSettingKeyHideAllUI             = "hide_all_ui"
+	GameSettingKeyHidePlayerAvatars     = "hide_player_avatars"
+	GameSettingKeyHideChatMessages      = "hide_chat_messages"
+	GameSettingKeySpecShowXray          = "enable_spec_show_xray_zero"
+	GameSettingKeyEnableVoice           = "enable_voice"
+	GameSettingKeyUseShoulderCamera     = "use_shoulder_camera"
+	GameSettingKeyKillFeedLifetime      = "kill_feed_lifetime"
+	GameSettingKeyPovKillFeedOnly       = "pov_kill_feed_only"
+	GameSettingKeyBlockKillFeed         = "block_kill_feed"
+	GameSettingKeyNoFlashStrength       = "noflash_strength"
 
 	// noFlashStrengthDecimals mirrors the persisted precision (0..1 with two
 	// decimals) so the command never carries more digits than the config
@@ -56,18 +58,20 @@ const (
 // produce bootstrap and the debug workbench. The helpers below are pure: they
 // never read config, probe encoders, use ticks or touch the filesystem.
 type GameSettings struct {
-	PovRadarEnabled    bool
-	SkyBlackout        bool
-	DisableClouds      bool
-	HideAllUI          bool
-	HidePlayerAvatars  bool
-	HideChatMessages   bool
-	EnableSpecShowXray bool
-	EnableVoice        bool
-	UseShoulderCamera  bool
-	KillFeedLifetime   int
-	PovKillFeedOnly    bool
-	BlockKillFeed      bool
+	PovRadarEnabled       bool
+	SkyBlackout           bool
+	DisableClouds         bool
+	LeftHandViewModel     bool
+	DisableProjectileGlow bool
+	HideAllUI             bool
+	HidePlayerAvatars     bool
+	HideChatMessages      bool
+	EnableSpecShowXray    bool
+	EnableVoice           bool
+	UseShoulderCamera     bool
+	KillFeedLifetime      int
+	PovKillFeedOnly       bool
+	BlockKillFeed         bool
 	// NoFlashStrength is the `mirv_noflash` strength in [0, 1]. Zero means the
 	// command is never written, so the demo keeps the normal flash effect.
 	NoFlashStrength float64
@@ -110,6 +114,43 @@ func CloudsCommand(enabled bool) string {
 		return "mirv_sky clouds draw 0"
 	}
 	return "mirv_sky clouds draw 1"
+}
+
+// LeftHandViewModelCommands returns the HLAE commands that switch the
+// spectated viewmodel to the left hand. Enabling writes `mirv_viewmodel
+// enabled 1` followed by `mirv_viewmodel set * * * * 0`; the debug restore
+// disables the custom viewmodel again with `mirv_viewmodel enabled 0`. The
+// produce bootstrap never writes the restore.
+func LeftHandViewModelCommands(enabled bool) []string {
+	if enabled {
+		return []string{
+			"mirv_viewmodel enabled 1",
+			"mirv_viewmodel set * * * * 0",
+		}
+	}
+	return []string{"mirv_viewmodel enabled 0"}
+}
+
+// projectileGlowKinds lists every projectile category the glow switch covers,
+// for both teams, in the order the commands are written.
+var projectileGlowKinds = []string{"smokes", "grenades", "flashbangs", "molotovs", "decoys"}
+
+// DisableProjectileGlowCommands returns the HLAE `mirv_glow projectiles`
+// commands for every projectile category on both teams. Disabling the glow
+// writes `0` for each entry; the debug restore re-enables it with `1`. The
+// produce bootstrap writes only the disabling variant.
+func DisableProjectileGlowCommands(disabled bool) []string {
+	value := 1
+	if disabled {
+		value = 0
+	}
+	commands := make([]string, 0, len(projectileGlowKinds)*2)
+	for _, kind := range projectileGlowKinds {
+		for _, team := range []string{"T", "CT"} {
+			commands = append(commands, fmt.Sprintf("mirv_glow projectiles %s %s %d", kind, team, value))
+		}
+	}
+	return commands
 }
 
 // PovRadarCommand returns the plugin special action for the POV radar. The
@@ -464,6 +505,8 @@ func BuildDebugGameSettingPlan(settings GameSettings) ([]DebugGameSettingPlan, [
 		toggle(GameSettingKeySkyBlackout, func(enabled bool) []string {
 			return []string{SkyBlackoutCommand(enabled)}
 		}, settings.SkyBlackout),
+		toggle(GameSettingKeyLeftHandViewModel, LeftHandViewModelCommands, settings.LeftHandViewModel),
+		toggle(GameSettingKeyDisableProjectileGlow, DisableProjectileGlowCommands, settings.DisableProjectileGlow),
 		toggle(GameSettingKeyPovRadarEnabled, func(enabled bool) []string {
 			return []string{PovRadarCommand(enabled)}
 		}, settings.PovRadarEnabled),

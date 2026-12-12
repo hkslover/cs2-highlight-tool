@@ -85,6 +85,10 @@ export interface DebugSettingsDraft {
   pov_radar_enabled: boolean;
   sky_blackout: boolean;
   disable_clouds: boolean;
+  /** Same semantics as the persisted `left_hand_viewmodel` clip setting. */
+  left_hand_viewmodel: boolean;
+  /** Same semantics as the persisted `disable_projectile_glow` clip setting. */
+  disable_projectile_glow: boolean;
   hide_all_ui: boolean;
   hide_player_avatars: boolean;
   hide_chat_messages: boolean;

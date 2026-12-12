@@ -15,6 +15,8 @@ const confirmedSettings = {
   pov_radar_enabled: true,
   sky_blackout: false,
   disable_clouds: true,
+  left_hand_viewmodel: true,
+  disable_projectile_glow: true,
   hide_all_ui: true,
   hide_player_avatars: true,
   hide_chat_messages: false,
@@ -75,6 +77,8 @@ test("derives the draft from the confirmed settings subset", () => {
   assert.equal(draft.pov_radar_enabled, true);
   assert.equal(draft.sky_blackout, false);
   assert.equal(draft.disable_clouds, true);
+  assert.equal(draft.left_hand_viewmodel, true);
+  assert.equal(draft.disable_projectile_glow, true);
   assert.equal(draft.hide_chat_messages, false);
   assert.equal(draft.enable_spec_show_xray_zero, false);
   assert.equal(draft.enable_voice, false);

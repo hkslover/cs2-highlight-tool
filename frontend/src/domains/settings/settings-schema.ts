@@ -12,6 +12,8 @@ export type SearchableSwitchSettingKey =
   | "pov_radar_enabled"
   | "sky_blackout"
   | "disable_clouds"
+  | "left_hand_viewmodel"
+  | "disable_projectile_glow"
   | "pov_kill_feed_only"
   | "block_kill_feed";
 
@@ -120,6 +122,18 @@ export const SEARCHABLE_CLIP_SETTINGS: readonly SearchableClipSettingItem[] = [
     labelKey: "main.settings.disable_clouds",
     kind: "switch",
     aliases: ["关闭云层", "cloud", "clouds"],
+  },
+  {
+    key: "left_hand_viewmodel",
+    labelKey: "main.settings.left_hand_viewmodel",
+    kind: "switch",
+    aliases: ["左手持枪视角", "左手持枪", "左手", "viewmodel", "left hand"],
+  },
+  {
+    key: "disable_projectile_glow",
+    labelKey: "main.settings.disable_projectile_glow",
+    kind: "switch",
+    aliases: ["关闭所有道具发光", "道具发光", "发光", "glow", "mirv_glow"],
   },
   {
     key: "kill_feed_lifetime",

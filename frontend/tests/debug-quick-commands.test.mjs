@@ -27,6 +27,51 @@ function createPlan(overrides = {}) {
         off: ["r_drawskybox 1"],
       },
       {
+        key: "left_hand_viewmodel",
+        commands: ["mirv_viewmodel enabled 1", "mirv_viewmodel set * * * * 0"],
+        on: ["mirv_viewmodel enabled 1", "mirv_viewmodel set * * * * 0"],
+        off: ["mirv_viewmodel enabled 0"],
+      },
+      {
+        key: "disable_projectile_glow",
+        commands: [
+          "mirv_glow projectiles smokes T 1",
+          "mirv_glow projectiles smokes CT 1",
+          "mirv_glow projectiles grenades T 1",
+          "mirv_glow projectiles grenades CT 1",
+          "mirv_glow projectiles flashbangs T 1",
+          "mirv_glow projectiles flashbangs CT 1",
+          "mirv_glow projectiles molotovs T 1",
+          "mirv_glow projectiles molotovs CT 1",
+          "mirv_glow projectiles decoys T 1",
+          "mirv_glow projectiles decoys CT 1",
+        ],
+        on: [
+          "mirv_glow projectiles smokes T 0",
+          "mirv_glow projectiles smokes CT 0",
+          "mirv_glow projectiles grenades T 0",
+          "mirv_glow projectiles grenades CT 0",
+          "mirv_glow projectiles flashbangs T 0",
+          "mirv_glow projectiles flashbangs CT 0",
+          "mirv_glow projectiles molotovs T 0",
+          "mirv_glow projectiles molotovs CT 0",
+          "mirv_glow projectiles decoys T 0",
+          "mirv_glow projectiles decoys CT 0",
+        ],
+        off: [
+          "mirv_glow projectiles smokes T 1",
+          "mirv_glow projectiles smokes CT 1",
+          "mirv_glow projectiles grenades T 1",
+          "mirv_glow projectiles grenades CT 1",
+          "mirv_glow projectiles flashbangs T 1",
+          "mirv_glow projectiles flashbangs CT 1",
+          "mirv_glow projectiles molotovs T 1",
+          "mirv_glow projectiles molotovs CT 1",
+          "mirv_glow projectiles decoys T 1",
+          "mirv_glow projectiles decoys CT 1",
+        ],
+      },
+      {
         key: "pov_radar_enabled",
         commands: ["csdm_radar_pov 0"],
         on: ["csdm_radar_pov 1"],
@@ -111,6 +156,19 @@ test("every switch option takes its command from the backend on/off variant", ()
   assert.equal(findOption(options, "sky_blackout:off").command, "r_drawskybox 1");
   assert.equal(findOption(options, "disable_clouds:on").command, "mirv_sky clouds draw 0");
   assert.equal(findOption(options, "disable_clouds:off").command, "mirv_sky clouds draw 1");
+  assert.equal(
+    findOption(options, "left_hand_viewmodel:on").command,
+    "mirv_viewmodel enabled 1; mirv_viewmodel set * * * * 0",
+  );
+  assert.equal(findOption(options, "left_hand_viewmodel:off").command, "mirv_viewmodel enabled 0");
+  assert.equal(
+    findOption(options, "disable_projectile_glow:on").command,
+    "mirv_glow projectiles smokes T 0; mirv_glow projectiles smokes CT 0; mirv_glow projectiles grenades T 0; mirv_glow projectiles grenades CT 0; mirv_glow projectiles flashbangs T 0; mirv_glow projectiles flashbangs CT 0; mirv_glow projectiles molotovs T 0; mirv_glow projectiles molotovs CT 0; mirv_glow projectiles decoys T 0; mirv_glow projectiles decoys CT 0",
+  );
+  assert.equal(
+    findOption(options, "disable_projectile_glow:off").command,
+    "mirv_glow projectiles smokes T 1; mirv_glow projectiles smokes CT 1; mirv_glow projectiles grenades T 1; mirv_glow projectiles grenades CT 1; mirv_glow projectiles flashbangs T 1; mirv_glow projectiles flashbangs CT 1; mirv_glow projectiles molotovs T 1; mirv_glow projectiles molotovs CT 1; mirv_glow projectiles decoys T 1; mirv_glow projectiles decoys CT 1",
+  );
   assert.equal(findOption(options, "hide_all_ui:on").command, "cl_draw_only_deathnotices 1");
   assert.equal(findOption(options, "hide_all_ui:off").command, "cl_draw_only_deathnotices 0");
   assert.equal(

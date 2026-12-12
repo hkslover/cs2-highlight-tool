@@ -42,6 +42,10 @@ const QUICK_COMMAND_DESCRIPTORS: QuickCommandDescriptor[] = [
   { key: "sky_blackout", labelKey: "main.debug.quick_sky_restore", group: "picture", variant: "off" },
   { key: "disable_clouds", labelKey: "main.debug.quick_clouds_hide", group: "picture", variant: "on" },
   { key: "disable_clouds", labelKey: "main.debug.quick_clouds_restore", group: "picture", variant: "off" },
+  { key: "left_hand_viewmodel", labelKey: "main.debug.quick_left_hand_viewmodel_on", group: "picture", variant: "on" },
+  { key: "left_hand_viewmodel", labelKey: "main.debug.quick_left_hand_viewmodel_restore", group: "picture", variant: "off" },
+  { key: "disable_projectile_glow", labelKey: "main.debug.quick_projectile_glow_off", group: "picture", variant: "on" },
+  { key: "disable_projectile_glow", labelKey: "main.debug.quick_projectile_glow_restore", group: "picture", variant: "off" },
   { key: "hide_all_ui", labelKey: "main.debug.quick_ui_hide", group: "picture", variant: "on" },
   { key: "hide_all_ui", labelKey: "main.debug.quick_ui_restore", group: "picture", variant: "off" },
   {
