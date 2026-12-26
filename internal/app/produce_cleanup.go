@@ -367,14 +367,6 @@ func copyFileStreamAtomic(src string, dst string) error {
 	return nil
 }
 
-func copyFile(src string, dst string) error {
-	input, err := os.ReadFile(src)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(dst, input, 0644)
-}
-
 func removeDirIfEmpty(path string) error {
 	target := strings.TrimSpace(path)
 	if target == "" {

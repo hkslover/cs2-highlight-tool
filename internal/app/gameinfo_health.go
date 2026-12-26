@@ -71,7 +71,7 @@ func (a *App) RepairGameInfo() (*GameInfoHealth, error) {
 			Message:      "gameinfo.gi 状态正常",
 		}, nil
 	}
-	if err := os.WriteFile(health.GameInfoPath, []byte(repaired), 0644); err != nil {
+	if err := writeGameInfo(health.GameInfoPath, []byte(repaired)); err != nil {
 		return nil, fmt.Errorf("修复 gameinfo.gi 失败: %w", err)
 	}
 	return &GameInfoHealth{
