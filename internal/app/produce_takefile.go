@@ -162,7 +162,7 @@ func (a *App) ExportProduceHistoryVideos() (*ExportProduceHistoryResult, error) 
 			continue
 		}
 		destPath := filepath.Join(targetDir, filepath.Base(sourcePath))
-		if err := copyFileWithReplace(sourcePath, destPath); err != nil {
+		if err := exportVideo(sourcePath, destPath); err != nil {
 			result.Failed++
 			result.Errors = append(result.Errors, fmt.Sprintf("复制视频失败: %s -> %s: %v", sourcePath, destPath, err))
 			continue
