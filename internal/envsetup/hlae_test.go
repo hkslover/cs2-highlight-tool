@@ -348,3 +348,12 @@ func TestEnsureHLAEWithFallback_FailsWhenChangelogInvalid(t *testing.T) {
 		t.Fatalf("step status = %q, want %q", step.Status, statusFailed)
 	}
 }
+
+func TestCheckHLAEPovVersion(t *testing.T) {
+	for version, ok := range map[string]bool{"2.193.9": false, "v2.194.0": true, "2.195.0": true} {
+		exe := writeLocalHLAEForTest(t, t.TempDir(), "<changelog><version>"+version+"</version></changelog>")
+		if err := CheckHLAEPovVersion(exe); (err == nil) != ok {
+			t.Errorf("%s: %v", version, err)
+		}
+	}
+}

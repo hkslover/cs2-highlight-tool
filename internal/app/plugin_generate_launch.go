@@ -8,6 +8,7 @@ import (
 
 	"cs2-highlight-tool-v2/internal/clipsjson"
 	"cs2-highlight-tool-v2/internal/demo"
+	"cs2-highlight-tool-v2/internal/envsetup"
 	"cs2-highlight-tool-v2/internal/plugingen"
 )
 
@@ -48,6 +49,12 @@ func (a *App) GeneratePluginJSONBatchAndLaunchHLAE(req GeneratePluginJSONBatchRe
 	generation, err := a.captureGenerationSnapshot()
 	if err != nil {
 		return nil, err
+	}
+
+	if generation.cfg.HLAEPovEnabled {
+		if err := envsetup.CheckHLAEPovVersion(generation.cfg.HLAEExe); err != nil {
+			return nil, err
+		}
 	}
 
 	batchTimestamp := time.Now().Format("20060102_150405")
@@ -146,6 +153,7 @@ func (a *App) GeneratePluginJSONBatchAndLaunchHLAE(req GeneratePluginJSONBatchRe
 		})
 	}
 
+	firstPovID := ""
 	successfulDemos := make([]string, 0, len(runnables))
 	demoSubDirByDemoPath := make(map[string]string, len(runnables))
 	killSnapshotByDemoPath := make(map[string]map[string]demo.ClipKill, len(runnables))
@@ -179,6 +187,9 @@ func (a *App) GeneratePluginJSONBatchAndLaunchHLAE(req GeneratePluginJSONBatchRe
 		successCount++
 		demoPath := strings.TrimSpace(item.DemoPath)
 		if demoPath != "" {
+			if generation.cfg.HLAEPovEnabled && len(successfulDemos) == 0 && len(item.TakePlans) > 0 {
+				firstPovID = item.TakePlans[0].PlayerSteamID
+			}
 			successfulDemos = append(successfulDemos, demoPath)
 			if _, exists := demoSubDirByDemoPath[demoPath]; !exists {
 				demoSubDirByDemoPath[demoPath] = strings.TrimSpace(run.recordSubDir)
@@ -259,6 +270,7 @@ func (a *App) GeneratePluginJSONBatchAndLaunchHLAE(req GeneratePluginJSONBatchRe
 	}
 
 	cs2PID, err := a.launchHLAEGameWithOptions(generation.cfg, hlaeLaunchOptions{
+		InitialPovID:     firstPovID,
 		LaunchResolution: generation.clipSettings.LaunchResolution,
 		PluginEnabled:    true,
 	})

@@ -67,6 +67,7 @@
                 <n-switch
                   v-if="item.kind === 'switch'"
                   :value="switchSettingValue(item)"
+                  :disabled="isSwitchSettingDisabled(settings, item.key)"
                   @update:value="updateSwitchSetting(item, $event)"
                 />
                 <div v-else-if="item.kind === 'slider'" class="slider-setting-control">
@@ -256,6 +257,7 @@ import { useSettingsStore } from "@/domains/settings/settings-state";
 import {
   SEARCHABLE_CLIP_SETTINGS,
   applySwitchSettingValue,
+  isSwitchSettingDisabled,
   getSearchableNumberValue,
   getSearchableSliderPercent,
   getSearchableSwitchValue,

@@ -1762,3 +1762,30 @@ func TestBuild_ShortClipKeepsRecordEndBeforeTerminal(t *testing.T) {
 		}
 	}
 }
+
+func TestHLAEPovTargets(t *testing.T) {
+	items := []Item{{Kill: demo.ClipKill{ID: "k1", Tick: 600, KillerSlot: 7, VictimSlot: 11, KillerSteamID: "76561190000000002", VictimSteamID: "76561190000000003"}, IncludeVictim: true}}
+	opts := BuildOptions{TickRate: 64, KillerPreSeconds: 1, KillerPostSeconds: 1, VictimPreSeconds: 1, VictimPostSeconds: 1, RecordFPS: 60, VideoPreset: "n1", RecordOutputDir: "D:/clips/output", HLAEPovEnabled: true, PovRadarEnabled: true, FullRoundPOVSegments: []FullRoundPOVSegment{{Round: 1, StartTick: 1000, EndTick: 1800, Target: "12", SpecMode: 1, PlayerSteamID: "76561190000000001"}}}
+	result, err := Build(items, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var targets []string
+	for _, seq := range result.Sequences {
+		for _, a := range seq.Actions {
+			if strings.HasPrefix(a.Cmd, "spec_player ") || strings.HasPrefix(a.Cmd, "spec_mode ") || strings.HasPrefix(a.Cmd, "csdm_radar_pov") {
+				t.Fatal(a.Cmd)
+			}
+			if strings.HasPrefix(a.Cmd, "mirv_pov ") {
+				targets = append(targets, a.Cmd)
+			}
+		}
+	}
+	if strings.Join(targets, ",") != "mirv_pov x76561190000000001,mirv_pov x76561190000000002,mirv_pov x76561190000000003" {
+		t.Fatal(targets)
+	}
+	items[0].Kill.VictimSteamID = ""
+	if _, err := Build(items, opts); err == nil {
+		t.Fatal("missing target accepted")
+	}
+}

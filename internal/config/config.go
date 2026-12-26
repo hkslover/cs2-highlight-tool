@@ -47,6 +47,7 @@ type Config struct {
 	UseShoulderCamera      bool                `json:"use_shoulder_camera"`
 	BrandEnabled           bool                `json:"brand_enabled"`
 	PovHudEnabled          bool                `json:"pov_hud_enabled"`
+	HLAEPovEnabled         bool                `json:"hlae_pov_enabled"`
 	PovRadarEnabled        bool                `json:"pov_radar_enabled"`
 	SkyBlackout            bool                `json:"sky_blackout"`
 	DisableClouds          bool                `json:"disable_clouds"`
@@ -123,6 +124,7 @@ func Default(dataDir string) *Config {
 		UseShoulderCamera:     false,
 		BrandEnabled:          true,
 		PovHudEnabled:         true,
+		HLAEPovEnabled:        false,
 		PovRadarEnabled:       false,
 		SkyBlackout:           true,
 		DisableClouds:         false,
@@ -243,6 +245,10 @@ func configNeedsSave(raw []byte, before, after *Config) bool {
 
 func ApplyDefaults(cfg *Config, dataDir string) {
 	base := Default(dataDir)
+	if cfg.HLAEPovEnabled {
+		cfg.PovHudEnabled = false
+		cfg.PovRadarEnabled = false
+	}
 	cfg.CS2Dir = CleanPath(cfg.CS2Dir)
 	cfg.CS2Exe = CleanPath(cfg.CS2Exe)
 	cfg.FiveEPlayerName = strings.TrimSpace(cfg.FiveEPlayerName)

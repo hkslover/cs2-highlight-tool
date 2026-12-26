@@ -120,6 +120,7 @@ CS2 Demo 导入、片段选择、自动录制与后期拼接的 Windows 桌面�
 | `block_kill_feed` | 默认 false；开启在初始化序列写入 `mirv_deathmsg filter add block 1`，关闭不写命令；与 `pov_kill_feed_only` 改写同一 HLAE 过滤列表，同时开启时以屏蔽全部为准 |
 | `pov_kill_feed_only` | 默认 false；开启时每个正式录制 pass 在 `spec_player` 后用该视角玩家的 Steam64 重写击杀提示过滤：`mirv_deathmsg clear` + `mirv_deathmsg filter clear` + `mirv_deathmsg filter add attackerMatch=!x<ID> victimMatch=!x<ID> assisterMatch=!x<ID> block=1 lastRule=1`，只保留该玩家击杀/被击杀/助攻的提示，并清掉上一个 pass 遗留的提示；无有效 SteamID 时只清空过滤，避免沿用上一 pass 的规则；整局 POV 使用 `player_steam_id`。`block_kill_feed` 同时开启时不发逐 pass 过滤 |
 | `noflash_strength` | 默认 `0`，范围 `0.0–1.0`（两位小数）；>0 时在初始化序列写入一次 `mirv_noflash <强度>`（HLAE ≥ 2.176.0 的浮点强度），0 不写命令也不反向重置，保持游戏默认闪光；设置页用百分比滑动条（0–100%，5% 步进）呈现，持久化仍是 0–1 强度 |
+| `hlae_pov_enabled` | 默认 false，实验性，HLAE ≥ 2.194.0。与 POV HUD、POV 雷达互斥。正式启动用首个实际 take 的 `+mirv_pov x<SteamID64>` 预设目标，逐 pass 用 `mirv_pov x<SteamID64>` 替代观战切换。单独生成 JSON 时调用方须在加载 Demo 前启用 mirv_pov |
 | `pov_radar_enabled` | 默认 false；开启时每个正式录制 pass 在 `spec_mode`/`spec_player` 后、`mirv_streams record start` 前写入一次 `csdm_radar_pov 1`（同目标重复录制也各写一次，不去重），录制起点前保证至少两秒 Demo 播放预热，并把视角切换与 seek 整体前移而不推迟录制窗口；Demo 起点不足以完成预热时生成失败且不写 JSON/不登记 take。关闭时不写命令、不新增预热；与 `pov_hud_enabled` 的 VPK/gameinfo 生命周期独立 |
 | `brand_enabled` | 默认 true，旧配置缺少字段时按开启处理，显式 false 保持关闭；控制录制准备阶段是否部署并挂载内嵌 `brand.vpk`（“启用工具水印”）。关闭时跳过投放并在本次会话的 gameinfo 备份内临时剔除既有 `csgo/brand.vpk` 搜索路径，不删除用户自带文件；与 `pov_hud_enabled` 独立 |
 

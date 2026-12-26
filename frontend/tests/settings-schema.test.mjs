@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   SEARCHABLE_CLIP_SETTINGS,
   applySwitchSettingValue,
+  isSwitchSettingDisabled,
   getSearchableSliderPercent,
   isSearchableSliderSetting,
   settingMatchesSearch,
@@ -98,4 +99,37 @@ test("the kill-feed block and POV switches stay mutually exclusive", () => {
   applySwitchSettingValue(settings, "sky_blackout", true);
   assert.equal(settings.sky_blackout, true);
   assert.equal(settings.pov_kill_feed_only, true);
+});
+
+test("POV switches disable conflicting options without changing their values", () => {
+  const hlae = "hlae_pov_enabled";
+  const hud = "pov_hud_enabled";
+  const radar = "pov_radar_enabled";
+  const settings = createDefaultClipSettings();
+  const toggle = (key, value) => applySwitchSettingValue(settings, key, value);
+  function check(disabled) {
+    for (const key of [hlae, hud, radar]) {
+      assert.equal(isSwitchSettingDisabled(settings, key), disabled.includes(key));
+      if (disabled.includes(key)) {
+        const before = { ...settings };
+        toggle(key, true);
+        assert.deepEqual(settings, before);
+      }
+    }
+  }
+  toggle(hud, false);
+  check([]);
+  toggle(hlae, true);
+  check([hud, radar]);
+  toggle(hlae, false);
+  check([]);
+  toggle(hud, true);
+  check([hlae]);
+  toggle(radar, true);
+  assert.ok(settings[hud] && settings[radar]);
+  check([hlae]);
+  toggle(hud, false);
+  check([hlae]);
+  toggle(radar, false);
+  check([]);
 });

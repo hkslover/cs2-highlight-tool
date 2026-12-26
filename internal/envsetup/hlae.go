@@ -299,6 +299,17 @@ func validateHLAE(hlaeExe string) error {
 	return nil
 }
 
+func CheckHLAEPovVersion(exe string) error {
+	v, err := resolveInstalledHLAEVersion(exe)
+	if err != nil {
+		return fmt.Errorf("无法确认 HLAE 模拟 POV 版本: %w", err)
+	}
+	if release.CompareVersions(v, "2.194.0") < 0 {
+		return fmt.Errorf("模拟 POV 需要 HLAE 2.194.0 或更高版本，当前为 %s", v)
+	}
+	return nil
+}
+
 func resolveInstalledHLAEVersion(hlaeExe string) (string, error) {
 	if err := validateHLAE(hlaeExe); err != nil {
 		return "", err

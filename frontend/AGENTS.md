@@ -45,6 +45,7 @@
 - “隐藏聊天信息”使用共享设置字段 `hide_chat_messages`，默认开启，设置页与片段设置入口共用可搜索开关和草稿保存流程；后端返回的显式关闭值优先于前端默认值。
 - “启用工具水印”使用共享设置字段 `brand_enabled`，默认开启，设置页通过可搜索开关持久化到正式设置；调试工作台的会话级 `brand_enabled` 暂不跟随该正式设置，仍保留各自默认状态。
 - “闪光弱化强度”使用共享设置字段 `noflash_strength`（HLAE `mirv_noflash` 强度 `0–1`，`0` 表示不写入命令）：设置页在可搜索设置列表中用百分比滑动条呈现（`settings-schema.ts` 的 `slider` 条目，0–100%、5% 步进），换算只发生在展示层（`sliderPercentToStrength`/`strengthToSliderPercent`），提交给后端的仍是 0–1 强度；命令文本、归一化与启用判定由后端决定，前端不拼命令、不设默认强度。
+- 设置页 `hlae_pov_enabled` 与 `pov_hud_enabled`、`pov_radar_enabled` 双向置灰，不自动改写另一方。HUD 和雷达可独立或同时开启，三项均可关闭。
 - “仅显示当前视角下的击杀信息”使用共享设置字段 `pov_kill_feed_only`，与 `block_kill_feed` 在设置页互斥（开启一个会关闭另一个），但互斥只是 UI 约束：过滤命令、逐 pass 时序与 block 优先级均由后端决定，前端不拼 `mirv_deathmsg` 命令。
 - “运动模糊”使用共享设置字段 `motion_blur_enabled`（默认 false）：设置页与调试页只提供开关，不拼 sampler 命令、不自行计算采集帧率；提示文案只说明拖影效果与录制耗时增加，不展示采集率或耗时倍数。调试手动录制请求必须携带草稿的 `motion_blur_enabled`，与录制初始化预览保持一致。
 - “左手持枪视角”（`left_hand_viewmodel`）与“关闭所有道具发光”（`disable_projectile_glow`）均为默认 false 的共享布尔开关：设置页经可搜索开关持久化到正式设置，命令文本与调试恢复命令由后端 helper／计划决定，前端不拼 `mirv_viewmodel`／`mirv_glow` 命令；调试草稿经 `debugSettingsDraftFromClipSettings` 拷贝后只进入快捷指令计划，不写回正式设置。

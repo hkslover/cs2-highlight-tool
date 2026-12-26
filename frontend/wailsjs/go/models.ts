@@ -65,6 +65,7 @@ export namespace app {
 	    use_shoulder_camera: boolean;
 	    brand_enabled: boolean;
 	    pov_hud_enabled: boolean;
+	    hlae_pov_enabled: boolean;
 	    pov_radar_enabled: boolean;
 	    sky_blackout: boolean;
 	    disable_clouds: boolean;
@@ -106,6 +107,7 @@ export namespace app {
 	        this.use_shoulder_camera = source["use_shoulder_camera"];
 	        this.brand_enabled = source["brand_enabled"];
 	        this.pov_hud_enabled = source["pov_hud_enabled"];
+	        this.hlae_pov_enabled = source["hlae_pov_enabled"];
 	        this.pov_radar_enabled = source["pov_radar_enabled"];
 	        this.sky_blackout = source["sky_blackout"];
 	        this.disable_clouds = source["disable_clouds"];
@@ -1256,6 +1258,7 @@ export namespace config {
 	    use_shoulder_camera: boolean;
 	    brand_enabled: boolean;
 	    pov_hud_enabled: boolean;
+	    hlae_pov_enabled: boolean;
 	    pov_radar_enabled: boolean;
 	    sky_blackout: boolean;
 	    disable_clouds: boolean;
@@ -1307,6 +1310,7 @@ export namespace config {
 	        this.use_shoulder_camera = source["use_shoulder_camera"];
 	        this.brand_enabled = source["brand_enabled"];
 	        this.pov_hud_enabled = source["pov_hud_enabled"];
+	        this.hlae_pov_enabled = source["hlae_pov_enabled"];
 	        this.pov_radar_enabled = source["pov_radar_enabled"];
 	        this.sky_blackout = source["sky_blackout"];
 	        this.disable_clouds = source["disable_clouds"];

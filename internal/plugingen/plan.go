@@ -27,6 +27,7 @@ type GenerationSettings struct {
 	HidePlayerAvatars     bool
 	HideChatMessages      bool
 	UseShoulderCamera     bool
+	HLAEPovEnabled        bool
 	PovRadarEnabled       bool
 	SkyBlackout           bool
 	DisableClouds         bool
@@ -119,6 +120,7 @@ func BuildPlan(input PlanInput) (*GenerationPlan, error) {
 		HidePlayerAvatars:         settings.HidePlayerAvatars,
 		HideChatMessages:          settings.HideChatMessages,
 		UseShoulderCamera:         settings.UseShoulderCamera,
+		HLAEPovEnabled:            settings.HLAEPovEnabled,
 		PovRadarEnabled:           settings.PovRadarEnabled,
 		SkyBlackout:               settings.SkyBlackout,
 		DisableClouds:             settings.DisableClouds,
