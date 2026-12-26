@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -159,10 +160,10 @@ func (a *App) prepareGameInfoWithConfig(cfg *config.Config, opts gameInfoPrepOpt
 		updated = next
 	}
 	backupPath := gameInfoPath + produceGameInfoBackupSuffix
-	if err := copyFile(gameInfoPath, backupPath); err != nil {
+	if err := writeGameInfo(backupPath, contentBytes); err != nil {
 		return fmt.Errorf("备份 gameinfo.gi 失败: %w", err)
 	}
-	if err := os.WriteFile(gameInfoPath, []byte(updated), 0644); err != nil {
+	if err := writeGameInfo(gameInfoPath, []byte(updated)); err != nil {
 		return fmt.Errorf("写入 gameinfo.gi 失败: %w", err)
 	}
 	a.produceStateMu.Lock()
@@ -201,25 +202,26 @@ func (a *App) recoverStaleGameInfoBackup(gameInfoPath string) error {
 	if err != nil {
 		return fmt.Errorf("读取残留 gameinfo 备份失败: %w", err)
 	}
+	if !usableGameInfo(backupBytes) {
+		return fmt.Errorf("gameinfo.gi 备份不完整，已保留现场: %s", backupPath)
+	}
 	currentBytes, err := os.ReadFile(gameInfoPath)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			return fmt.Errorf("读取当前 gameinfo.gi 失败: %w", err)
+	if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("读取当前 gameinfo.gi 失败: %w", err)
+	}
+	if !usableGameInfo(currentBytes) {
+		// Only replace a missing, empty or recognizably truncated file. An
+		// unfamiliar live format may belong to a newer game version.
+		stripped, _ := removeStaleInjectedSearchPaths(string(currentBytes), string(backupBytes))
+		if len(bytes.TrimSpace(currentBytes)) > 0 && !bytes.HasPrefix(backupBytes, currentBytes) && !strings.HasPrefix(string(backupBytes), stripped) {
+			return fmt.Errorf("无法确认 gameinfo.gi 完整性，已保留原文件和备份: %s", backupPath)
 		}
-		// There is no live content to preserve if the file disappeared.
-		if err := copyFile(backupPath, gameInfoPath); err != nil {
+		if err := writeGameInfo(gameInfoPath, backupBytes); err != nil {
 			return fmt.Errorf("恢复残留 gameinfo.gi 失败: %w", err)
 		}
-	} else {
-		recovered, changed := removeStaleInjectedSearchPaths(string(currentBytes), string(backupBytes))
-		if changed {
-			mode := os.FileMode(0644)
-			if info, statErr := os.Stat(gameInfoPath); statErr == nil {
-				mode = info.Mode().Perm()
-			}
-			if err := os.WriteFile(gameInfoPath, []byte(recovered), mode); err != nil {
-				return fmt.Errorf("恢复残留 gameinfo.gi 失败: %w", err)
-			}
+	} else if recovered, changed := removeStaleInjectedSearchPaths(string(currentBytes), string(backupBytes)); changed {
+		if err := writeGameInfo(gameInfoPath, []byte(recovered)); err != nil {
+			return fmt.Errorf("恢复残留 gameinfo.gi 失败: %w", err)
 		}
 	}
 	if err := os.Remove(backupPath); err != nil && !os.IsNotExist(err) {
@@ -579,17 +581,16 @@ func (a *App) forceRestoreGameInfoForEpoch(epoch uint64) error {
 	if !state.modified || strings.TrimSpace(state.backupPath) == "" {
 		return nil
 	}
-	if _, err := os.Stat(state.backupPath); err != nil {
-		if os.IsNotExist(err) {
-			a.produceState.gameInfo = gameInfoSessionState{}
-			return nil
-		}
+	backup, err := os.ReadFile(state.backupPath)
+	if err != nil {
 		return fmt.Errorf("读取 gameinfo 备份失败: %w", err)
 	}
-	if err := copyFile(state.backupPath, state.gameInfoPath); err != nil {
+	if err := writeGameInfo(state.gameInfoPath, backup); err != nil {
 		return fmt.Errorf("恢复 gameinfo.gi 失败: %w", err)
 	}
-	_ = os.Remove(state.backupPath)
+	if err := os.Remove(state.backupPath); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("清理 gameinfo 备份失败: %w", err)
+	}
 	a.produceState.gameInfo = gameInfoSessionState{}
 	return nil
 }
