@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -70,6 +71,7 @@ type launchJobContext struct {
 // AfxHookSource2.dll; PluginEnabled only controls whether this project's
 // plugin transport is wired up for the launched game.
 type hlaeLaunchOptions struct {
+	InitialPovID     string
 	LaunchResolution string
 	PluginEnabled    bool
 	DebugSessionID   string
@@ -120,6 +122,14 @@ func (a *App) launchHLAEGameWithOptions(cfg *config.Config, opts hlaeLaunchOptio
 	cmdLine := buildHLAECommandLineWithArguments(opts.LaunchResolution, opts.LaunchArguments)
 	if opts.ResolutionFromArguments {
 		cmdLine = buildHLAECommandLineFromArguments(opts.LaunchArguments)
+	}
+	// HLAE arms fake POV while processing ServerInfo, before sequence actions run.
+	if opts.InitialPovID != "" {
+		id, err := strconv.ParseUint(opts.InitialPovID, 10, 64)
+		if err != nil || id == 0 {
+			return 0, fmt.Errorf("HLAE 模拟 POV 的初始 SteamID64 无效")
+		}
+		cmdLine += fmt.Sprintf(" +mirv_pov x%d", id)
 	}
 	args := []string{
 		"-noGui", "-autoStart", "-noConfig",

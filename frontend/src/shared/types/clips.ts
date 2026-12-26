@@ -31,6 +31,7 @@ export interface ClipSettings {
   use_shoulder_camera: boolean;
   brand_enabled: boolean;
   pov_hud_enabled: boolean;
+  hlae_pov_enabled: boolean;
   pov_radar_enabled: boolean;
   sky_blackout: boolean;
   disable_clouds: boolean;

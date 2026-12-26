@@ -8,6 +8,7 @@ export type SearchableSwitchSettingKey =
   | "hide_chat_messages"
   | "use_shoulder_camera"
   | "brand_enabled"
+  | "hlae_pov_enabled"
   | "pov_hud_enabled"
   | "pov_radar_enabled"
   | "sky_blackout"
@@ -97,6 +98,13 @@ export const SEARCHABLE_CLIP_SETTINGS: readonly SearchableClipSettingItem[] = [
     labelKey: "main.settings.brand_enabled",
     kind: "switch",
     aliases: ["启用工具水印", "工具水印", "品牌水印", "水印", "tool watermark", "brand", "watermark"],
+  },
+  {
+    key: "hlae_pov_enabled",
+    labelKey: "main.settings.hlae_pov_enabled",
+    kind: "switch",
+    aliases: ["模拟第一人称", "mirv_pov", "HLAE POV"],
+    hintKey: "main.settings.hlae_pov_hint",
   },
   {
     key: "pov_hud_enabled",
@@ -264,6 +272,13 @@ export function getSearchableSwitchValue(settings: ClipSettings, item: Searchabl
   return isSearchableSwitchSetting(item) ? settings[item.key] : false;
 }
 
+export function isSwitchSettingDisabled(settings: ClipSettings, key: SearchableSwitchSettingKey): boolean {
+  if (key === "hlae_pov_enabled") {
+    return settings.pov_hud_enabled || settings.pov_radar_enabled;
+  }
+  return (key === "pov_hud_enabled" || key === "pov_radar_enabled") && settings.hlae_pov_enabled;
+}
+
 /**
  * Apply a switch value while keeping the two death-notice filter switches
  * mutually exclusive. Both rewrite the same HLAE filter list; the backend
@@ -276,6 +291,9 @@ export function applySwitchSettingValue(
   key: SearchableSwitchSettingKey,
   value: boolean,
 ): void {
+  if (value && isSwitchSettingDisabled(settings, key)) {
+    return;
+  }
   settings[key] = value;
   if (!value) {
     return;

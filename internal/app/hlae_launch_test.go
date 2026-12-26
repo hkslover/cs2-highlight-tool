@@ -174,3 +174,10 @@ func TestHelperProcessLaunchHLAEEnv(t *testing.T) {
 	}
 	os.Exit(0)
 }
+
+func TestHLAEPovSettingsExcludeLegacyPOV(t *testing.T) {
+	s := normalizeClipSettings(ClipSettings{HLAEPovEnabled: true, PovHudEnabled: true, PovRadarEnabled: true})
+	if !s.HLAEPovEnabled || s.PovHudEnabled || s.PovRadarEnabled {
+		t.Fatal(s)
+	}
+}

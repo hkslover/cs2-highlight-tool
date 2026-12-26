@@ -22,6 +22,7 @@ const (
 	matchEndSafetySec      = 0.25
 
 	// POV radar per-pass warm-up. povRadarWarmupSeconds is Demo time: when
+	// `hlae_pov_enabled` is on, every recording pass switches the camera, enables
 	// `pov_radar_enabled` is on, every recording pass switches the camera, enables
 	// the radar and then plays at least this much Demo time before
 	// `mirv_streams record start`. povRadarSpecPlayerToRadar keeps the radar
@@ -97,6 +98,7 @@ type BuildOptions struct {
 	HidePlayerAvatars         bool
 	HideChatMessages          bool
 	UseShoulderCamera         bool
+	HLAEPovEnabled            bool
 	PovRadarEnabled           bool
 	SkyBlackout               bool
 	DisableClouds             bool
@@ -286,7 +288,8 @@ func Build(items []Item, opts BuildOptions) (*BuildResult, error) {
 	sequences, takePlans, err := buildMaterialSequences(opts.FullRoundPOVSegments, killerSegments, victimSegments, "disconnect", seekSettleTicks, tickRate, buildPassCommandOptions{
 		ForceVoice:      opts.ForcePerPassVoiceCommands,
 		ForceXray:       opts.ForcePerPassXrayCommands,
-		PovRadarEnabled: opts.PovRadarEnabled,
+		HLAEPovEnabled:  opts.HLAEPovEnabled,
+		PovRadarEnabled: opts.PovRadarEnabled && !opts.HLAEPovEnabled,
 		// Both switches rewrite the same HLAE rule list. Blocking everything is
 		// the stronger, explicit choice, so it wins without silently clearing
 		// the user's persisted preference.
@@ -560,6 +563,7 @@ func buildVictimSegments(items []normalizedSelectedKill, tickRate float64, defau
 type buildPassCommandOptions struct {
 	ForceVoice      bool
 	ForceXray       bool
+	HLAEPovEnabled  bool
 	PovRadarEnabled bool
 	PovKillFeedOnly bool
 }
@@ -887,8 +891,16 @@ func buildActionsFromPasses(
 		if passCommandOptions.ForceXray {
 			actions = append(actions, Action{Cmd: fmt.Sprintf("spec_show_xray %d", xrayCommandValue(pass.EnableSpecShowXray)), Tick: specModeTick})
 		}
-		actions = append(actions, Action{Cmd: fmt.Sprintf("spec_mode %d", normalizeSpecMode(pass.SpecMode)), Tick: specModeTick})
-		actions = append(actions, Action{Cmd: "spec_player " + pass.Target, Tick: specPlayerTick})
+		if passCommandOptions.HLAEPovEnabled {
+			id, err := strconv.ParseUint(strings.TrimSpace(pass.PlayerSteamID), 10, 64)
+			if err != nil || id == 0 {
+				return nil, nil, fmt.Errorf("HLAE 模拟 POV 需要有效的 SteamID64：%s", describePass(pass))
+			}
+			actions = append(actions, Action{Cmd: fmt.Sprintf("mirv_pov x%d", id), Tick: specModeTick})
+		} else {
+			actions = append(actions, Action{Cmd: fmt.Sprintf("spec_mode %d", normalizeSpecMode(pass.SpecMode)), Tick: specModeTick})
+			actions = append(actions, Action{Cmd: "spec_player " + pass.Target, Tick: specPlayerTick})
+		}
 		if passCommandOptions.PovKillFeedOnly {
 			// The filter is per perspective and must be in place before the
 			// recorder starts. Clearing the old rule also drops displayed notices

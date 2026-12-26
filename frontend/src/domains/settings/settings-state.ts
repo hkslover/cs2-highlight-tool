@@ -77,6 +77,7 @@ export const DEFAULT_CLIP_SETTINGS: Readonly<ClipSettings> = Object.freeze({
   use_shoulder_camera: false,
   brand_enabled: true,
   pov_hud_enabled: true,
+  hlae_pov_enabled: false,
   pov_radar_enabled: false,
   sky_blackout: true,
   disable_clouds: false,

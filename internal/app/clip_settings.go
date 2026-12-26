@@ -37,6 +37,7 @@ type ClipSettings struct {
 	UseShoulderCamera     bool    `json:"use_shoulder_camera"`
 	BrandEnabled          bool    `json:"brand_enabled"`
 	PovHudEnabled         bool    `json:"pov_hud_enabled"`
+	HLAEPovEnabled        bool    `json:"hlae_pov_enabled"`
 	PovRadarEnabled       bool    `json:"pov_radar_enabled"`
 	SkyBlackout           bool    `json:"sky_blackout"`
 	DisableClouds         bool    `json:"disable_clouds"`
@@ -140,6 +141,7 @@ func (a *App) SaveClipSettings(input ClipSettings) (*ClipSettings, error) {
 		cfg.UseShoulderCamera = settings.UseShoulderCamera
 		cfg.BrandEnabled = settings.BrandEnabled
 		cfg.PovHudEnabled = settings.PovHudEnabled
+		cfg.HLAEPovEnabled = settings.HLAEPovEnabled
 		cfg.PovRadarEnabled = settings.PovRadarEnabled
 		cfg.SkyBlackout = settings.SkyBlackout
 		cfg.DisableClouds = settings.DisableClouds
@@ -231,6 +233,10 @@ func (a *App) fixedRecordOutputDir() string {
 }
 
 func normalizeClipSettings(input ClipSettings) ClipSettings {
+	if input.HLAEPovEnabled {
+		input.PovHudEnabled = false
+		input.PovRadarEnabled = false
+	}
 	settings := input
 	settings.KillerPreSeconds = config.NormalizeClipWindowSeconds(settings.KillerPreSeconds, config.DefaultKillerPreSeconds)
 	settings.KillerPostSeconds = config.NormalizeClipWindowSeconds(settings.KillerPostSeconds, config.DefaultKillerPostSeconds)
