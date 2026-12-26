@@ -15,6 +15,11 @@ import (
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
+func isRecordingFile(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode().IsRegular() && info.Size() > 0
+}
+
 func (a *App) cleanupProduceTemporaryFiles(state *produceSessionRuntime) {
 	if state == nil || strings.TrimSpace(state.batchDir) == "" {
 		return
@@ -23,20 +28,35 @@ func (a *App) cleanupProduceTemporaryFiles(state *produceSessionRuntime) {
 	takePaths := make(map[string]struct{}, len(state.plansByTake)*2)
 	takeDirs := make(map[string]struct{}, len(state.plansByTake))
 	demoDirs := make(map[string]struct{}, len(state.demoSubDirs))
-	failedTakes := make(map[string]struct{})
+	files := make(map[string]ProduceTakeFile)
 	a.produceStateMu.Lock()
 	for key, file := range a.produceState.takeFiles {
-		if strings.EqualFold(strings.TrimSpace(file.Status), "failed") {
-			failedTakes[key] = struct{}{}
-		}
+		files[key] = file
 	}
 	a.produceStateMu.Unlock()
 
 	for _, plan := range state.plansByTake {
-		if _, failed := failedTakes[takeFileKey(plan.DemoPath, plan.TakeIndex, plan.View)]; failed {
+		// A disconnect can leave a fully recorded take pending. Only a
+		// successful mux with a separate, nonempty output permits deletion.
+		file, tracked := files[takeFileKey(plan.DemoPath, plan.TakeIndex, plan.View)]
+		videoPath, audioPath := expectedTakePaths(state, plan)
+		if !tracked {
 			continue
 		}
-		videoPath, audioPath := expectedTakePaths(state, plan)
+		if file.Status != "completed" {
+			if isRecordingFile(videoPath) || isRecordingFile(audioPath) {
+				a.updateTakeFileEntry(plan, func(f *ProduceTakeFile) {
+					f.Status = "failed"
+					f.Error = strings.TrimSpace(f.Error + " 未合成的录制素材已保留在 " + filepath.Dir(videoPath))
+					f.UpdatedAtMs = nowMs()
+				})
+			}
+			continue
+		}
+		final := file.VideoPath
+		if samePath(final, videoPath) || samePath(final, audioPath) || !isRecordingFile(final) {
+			continue
+		}
 		if strings.TrimSpace(videoPath) != "" {
 			takePaths[videoPath] = struct{}{}
 			demoDirs[filepath.Dir(videoPath)] = struct{}{}
