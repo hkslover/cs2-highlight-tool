@@ -118,18 +118,43 @@ func (a *App) demoStorageDir() string {
 	return a.dataPath("demo")
 }
 
-func clearManagedDirectory(dir string, label string) error {
+// Keep enumeration and deletion bound to the directory we actually checked.
+// Never follow a redirected demo/outputs directory, even for statistics.
+func openStorageRoot(dir, label string) (*os.Root, error) {
 	if err := os.MkdirAll(dir, 0755); err != nil {
-		return fmt.Errorf("创建%s失败: %w", label, err)
+		return nil, fmt.Errorf("创建%s失败: %w", label, err)
 	}
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return nil, fmt.Errorf("检查%s失败: %w", label, err)
+	}
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || isStorageReparsePoint(info) {
+		return nil, fmt.Errorf("%s必须是普通目录，不支持链接或重解析点: %s", label, dir)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("打开%s失败: %w", label, err)
+	}
+	opened, err := root.Stat(".")
+	if err != nil || !os.SameFile(info, opened) {
+		root.Close()
+		return nil, fmt.Errorf("无法确认%s身份，请重试: %s", label, dir)
+	}
+	return root, nil
+}
 
-	entries, err := os.ReadDir(dir)
+func clearManagedDirectory(dir string, label string) error {
+	root, err := openStorageRoot(dir, label)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return fmt.Errorf("读取%s失败: %w", label, err)
 	}
 	for _, entry := range entries {
-		childPath := filepath.Join(dir, entry.Name())
-		if err := os.RemoveAll(childPath); err != nil {
+		if err := root.RemoveAll(entry.Name()); err != nil {
 			return fmt.Errorf("清理%s失败: %w", label, err)
 		}
 	}
@@ -167,11 +192,12 @@ func collectManagedDirectoryStats(
 	countFile func(path string),
 	totalSizeBytes *int64,
 ) error {
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return fmt.Errorf("创建%s失败: %w", label, err)
+	root, err := openStorageRoot(dir, label)
+	if err != nil {
+		return err
 	}
-
-	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, walkErr error) error {
+	defer root.Close()
+	err = fs.WalkDir(root.FS(), ".", func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}

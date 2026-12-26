@@ -2,7 +2,9 @@ package app
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -127,5 +129,38 @@ func writeTestFile(t *testing.T, path string, size int) {
 	}
 	if err := os.WriteFile(path, make([]byte, size), 0644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
+	}
+}
+
+func TestStorageRejectsRedirectedRoots(t *testing.T) {
+	for _, name := range []string{"outputs", "demo"} {
+		t.Run(name, func(t *testing.T) {
+			a := &App{dataDir: t.TempDir()}
+			outside := t.TempDir()
+			sentinel := filepath.Join(outside, "unrelated.mp4")
+			writeTestFile(t, sentinel, 10)
+			link := filepath.Join(a.dataDir, name)
+			if runtime.GOOS == "windows" {
+				if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, outside).CombinedOutput(); err != nil {
+					t.Fatalf("junction: %s: %v", out, err)
+				}
+			} else if err := os.Symlink(outside, link); err != nil {
+				t.Fatal(err)
+			}
+			var statsErr, clearErr error
+			if name == "demo" {
+				_, statsErr = a.GetDemoStorageStats()
+				_, clearErr = a.ClearDemoDirectory()
+			} else {
+				_, statsErr = a.GetOutputsStorageStats()
+				_, clearErr = a.ClearOutputsDirectory()
+			}
+			if statsErr == nil || clearErr == nil {
+				t.Errorf("stats=%v clear=%v", statsErr, clearErr)
+			}
+			if _, err := os.Stat(sentinel); err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }
