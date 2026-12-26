@@ -37,6 +37,8 @@
 
 ## 片段与制作
 
+- 清理 Demo 成功或重置工作目录时调用 `resetDemoDirectory` 清空列表和片段选择。清理输出成功后清空剪辑序列和时长缓存，制作历史与 take 文件消费后端空快照。
+
 - `src/domains/clip-selection/` 维护普通片段选择、筛选器和整局 POV 的独立状态；`src/domains/demo/` 维护 Demo 列表/解析状态，页面组件不得把整局 POV 塞回 Demo 元数据列表。
 - `src/domains/production/` 先建立事件订阅再读取初始快照，并按 `updated_at_ms` 与来源优先级合并；事件不能被延迟快照回滚。初始化/重试/销毁必须沿用其生命周期 API。
 - `src/domains/settings/` 是跨设置入口共享的草稿与确认状态，保存防抖、`flush` 和 `dispose` 必须等待在途读写；读取失败不得把前端占位默认值写回后端。工作目录切换进入 `workspace_init` 时调用 `resetForWorkspace`，离开该阶段后由 `init` 读取新工作目录；旧 generation 的在途读写不得回写当前状态。

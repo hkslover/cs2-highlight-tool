@@ -481,12 +481,9 @@ func TestGeneratePluginJSONInternal_LastSequenceAlwaysDisconnect(t *testing.T) {
 
 func TestGeneratePluginJSONBatchAndLaunchHLAE_AllSkippedByHistory(t *testing.T) {
 	exeDir := t.TempDir()
-	app := newTestApp(t, exeDir, func(a *App) {
-		a.produceState = produceSessionState{
-			historyKeyIndex: make(map[string]struct{}),
-		}
-	})
-
+	app := newTestApp(t, exeDir)
+	video := filepath.Join(exeDir, "outputs", "clip.mp4")
+	writeTestFile(t, video, 10)
 	demoPath := writeDemoFile(t)
 	preview, _, err := app.generatePluginJSONInternal(GeneratePluginJSONRequest{
 		DemoPath: demoPath,
@@ -502,7 +499,7 @@ func TestGeneratePluginJSONBatchAndLaunchHLAE_AllSkippedByHistory(t *testing.T) 
 	}
 	for _, plan := range preview.TakePlans {
 		key := plugingen.BuildProduceHistoryKey(plan.DemoPath, plan.View, plan.SpecMode, plan.KillIDs)
-		app.produceState.historyKeyIndex[key] = struct{}{}
+		app.appendProduceHistoryItem(key, ProduceHistoryItem{VideoPath: video})
 	}
 
 	result, err := app.GeneratePluginJSONBatchAndLaunchHLAE(GeneratePluginJSONBatchRequest{

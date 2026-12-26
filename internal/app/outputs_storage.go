@@ -42,6 +42,19 @@ func (a *App) ClearOutputsDirectory() (*OutputsStorageStats, error) {
 	if err := clearManagedDirectory(outputDir, "输出目录"); err != nil {
 		return nil, err
 	}
+	// File admission remains closed until both snapshots have been published.
+	// Keep the runtime and environment epoch intact for the next teardown.
+	a.produceStateMu.Lock()
+	a.produceState.takeFiles = nil
+	a.produceState.takeFileOrder = nil
+	a.produceState.historyItems = nil
+	a.produceState.historyOrder = nil
+	a.produceState.historyKeyIndex = nil
+	files := a.takeFileSnapshotLocked()
+	history := a.produceHistorySnapshotLocked()
+	a.produceStateMu.Unlock()
+	a.emitTakeFilesSnapshot(files)
+	a.emitProduceHistorySnapshot(history)
 	return a.outputsStorageStats()
 }
 

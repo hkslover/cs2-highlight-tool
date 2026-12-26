@@ -100,6 +100,14 @@ async function parseEntry(entry: DemoListEntry): Promise<void> {
   }
 }
 
+export function resetDemoDirectory(): void {
+  for (const entry of demoListState.value) clearDemoSelectionState(entry.key);
+  demoListState.value = [];
+  selectedIndexState.value = null;
+  detailCollapsedState.value = true;
+  // Keep keys monotonic so a late parse cannot replace a new entry.
+}
+
 export function removeDemoAt(index: number): void {
   const removed = demoListState.value[index];
   if (!removed) return;

@@ -37,6 +37,7 @@ import { useI18n } from "@/shared/i18n";
 import { backend } from "@/shared/backend";
 import type { ProgressMessage, StartupState } from "@/shared/types";
 import { useSettingsStore } from "@/domains/settings/settings-state";
+import { resetDemoDirectory } from "@/domains/demo";
 import { resetEditDomainForWorkspace } from "@/domains/edit";
 import { resetDebugSessionForWorkspace, resetDebugSettingsForWorkspace } from "@/domains/debug";
 import { resetEditSequenceDurationCache } from "@/features/edit/composables/useEditSequenceActions";
@@ -164,6 +165,7 @@ function applyState(next: StartupState) {
 
   if (next.mode === "workspace_init" && previousMode !== "workspace_init") {
     settingsStore.resetForWorkspace();
+    resetDemoDirectory();
     resetEditDomainForWorkspace();
     resetEditSequenceDurationCache();
     resetMatchesListCacheForWorkspace();
