@@ -87,8 +87,12 @@ func (a *App) ValidateWorkspaceDir(path string) WorkspaceValidateResult {
 }
 
 // SetWorkspaceDir 接受用户最终选择，写注册表，
-// 清理 legacy 数据，构造 service 并触发 RunStartupChecks。
+// 保留程序目录及旧版数据，构造 service 并触发 RunStartupChecks。
 func (a *App) SetWorkspaceDir(path string) error {
+	return a.setWorkspaceDir(path, (*envsetup.Service).RunStartupChecks)
+}
+
+func (a *App) setWorkspaceDir(path string, check func(*envsetup.Service) envsetup.StartupState) error {
 	releaseTransition, err := a.beginWorkspaceTransition()
 	if err != nil {
 		return err
@@ -127,18 +131,6 @@ func (a *App) SetWorkspaceDir(path string) error {
 	a.seedFirstInstallChangelogAt(path, a.version)
 	a.configureProduceDiagnostics(path)
 
-	// 后台清理 legacy 数据，失败仅 log，不阻塞主流程。
-	exeDir := a.exeDir
-	legacyRelease := a.reserveManagedWorkspaceTaskForSession(session)
-	go func() {
-		defer legacyRelease()
-		if err := appdata.CleanupLegacyData(exeDir); err != nil && !session.isClosed() {
-			if a.ctx != nil {
-				wruntime.LogWarning(a.ctx, fmt.Sprintf("cleanup legacy app data failed: %v", err))
-			}
-		}
-	}()
-
 	if a.ctx != nil {
 		svc.Startup(a.ctx)
 	}
@@ -147,7 +139,7 @@ func (a *App) SetWorkspaceDir(path string) error {
 	startupRelease := a.reserveManagedWorkspaceTaskForSession(session)
 	go func() {
 		defer startupRelease()
-		svc.RunStartupChecks()
+		check(svc)
 	}()
 	return nil
 }
