@@ -168,3 +168,35 @@ func TestManagedWorkspaceUseRequiresSelectedDirectoryOnWindows(t *testing.T) {
 		t.Fatalf("beginManagedFileUse error = %v, want uninitialized workspace error", err)
 	}
 }
+
+func TestWorkspaceSetupPreservesUnrelatedData(t *testing.T) {
+	root := t.TempDir()
+	// Hosted Windows runners may use a short user name containing ~.
+	t.Chdir(root)
+	t.Setenv("LOCALAPPDATA", root)
+	original := writeDataDirToRegistry
+	writeDataDirToRegistry = func(string) error { return nil }
+	t.Cleanup(func() { writeDataDirToRegistry = original })
+	a := &App{exeDir: root, produceW: producews.NewDefault(nil)}
+	paths := []string{"projects/work.txt", "config.json", "outputs/video.mp4", "CS2 Highlight Tool/demo/old.dem"}
+	for _, name := range paths {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("keep"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := a.setWorkspaceDir(appSubDir, (*envsetup.Service).GetStartupState); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.workspaceSnapshot().session.close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range paths {
+		if got, err := os.ReadFile(filepath.Join(root, name)); err != nil || string(got) != "keep" {
+			t.Errorf("%s: %q, %v", name, got, err)
+		}
+	}
+}

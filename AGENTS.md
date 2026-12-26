@@ -12,7 +12,7 @@ CS2 Demo 导入、片段选择、自动录制与后期拼接的 Windows 桌面�
 | --- | --- |
 | `main.go` | Wails 入口与应用绑定 |
 | `internal/app/` | Wails 暴露边界、业务流程编排、制作会话与文件使用权管理 |
-| `internal/appdata/` | 工作目录校验、Windows 注册表读写、旧数据清理 |
+| `internal/appdata/` | 工作目录校验、Windows 注册表读写 |
 | `internal/envsetup/` | 启动状态机、自更新、组件检查安装、启动日志导出 |
 | `internal/config/` | 配置读写、默认值、兼容处理、路径规范化与工作目录级 `Store` 事务 |
 | `internal/release/`、`internal/endpoints/`、`internal/download/` | Release 快照、下载地址策略、下载与解压 |
@@ -69,7 +69,7 @@ CS2 Demo 导入、片段选择、自动录制与后期拼接的 Windows 桌面�
 ### 工作目录与启动
 
 - `GetWorkspaceState`、`PickWorkspaceDir`、`ValidateWorkspaceDir`、`SetWorkspaceDir`、`ResetWorkspace`、`ExitApp` 位于 `internal/app/app_workspace.go`。
-- Windows 从 `HKCU\Software\CS2HighlightTool` 的 `DataDir` 读取工作目录；未配置或目录不可用时进入 `workspace_init`。选择父目录时自动追加 `cs2HighLightTool`；目录校验由 `internal/appdata/validate.go` 负责。
+- Windows 从 `HKCU\Software\CS2HighlightTool` 的 `DataDir` 读取工作目录；未配置或目录不可用时进入 `workspace_init`。初始化时保留程序同级文件和旧版数据，不按目录名自动清理。选择父目录时自动追加 `cs2HighLightTool`；目录校验由 `internal/appdata/validate.go` 负责。
 - `<dataDir>` 是已选工作目录，配置、组件、Demo、输出、临时文件和日志均以此为根；不可再假设 Windows 固定使用 `%LOCALAPPDATA%/CS2 Highlight Tool`。非 Windows 开发回退见 `fallbackDataDirForDev`。
 - `<exeDir>` 与 `<dataDir>` 必须区分：前者定位程序和自更新替换目标。`ResetWorkspace` 会删除当前整个工作目录并清除注册表记录，不等同于清理 Demo 或 outputs。
 - `internal/app/workspace_session.go` 的私有工作目录实例固定 root、generation、envsetup service 与生命周期 context；后台任务须先登记，Reset/Shutdown 先关闭准入并按既有制作/文件占用规则取消、等待或拒绝，旧实例不得在新工作目录提交后写文件或发射启动事件。
