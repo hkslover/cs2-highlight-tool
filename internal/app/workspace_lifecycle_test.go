@@ -171,6 +171,8 @@ func TestManagedWorkspaceUseRequiresSelectedDirectoryOnWindows(t *testing.T) {
 
 func TestWorkspaceSetupPreservesUnrelatedData(t *testing.T) {
 	root := t.TempDir()
+	// Hosted Windows runners may use a short user name containing ~.
+	t.Chdir(root)
 	t.Setenv("LOCALAPPDATA", root)
 	original := writeDataDirToRegistry
 	writeDataDirToRegistry = func(string) error { return nil }
@@ -186,7 +188,7 @@ func TestWorkspaceSetupPreservesUnrelatedData(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := a.setWorkspaceDir(filepath.Join(root, appSubDir), (*envsetup.Service).GetStartupState); err != nil {
+	if err := a.setWorkspaceDir(appSubDir, (*envsetup.Service).GetStartupState); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.workspaceSnapshot().session.close(t.Context()); err != nil {
