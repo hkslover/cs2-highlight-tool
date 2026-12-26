@@ -2115,60 +2115,34 @@ func TestExportProduceHistoryVideos_Success(t *testing.T) {
 	}
 }
 
-func TestExportProduceHistoryVideos_OverwriteSameName(t *testing.T) {
-	sourceDir := t.TempDir()
+func TestExportProduceHistoryVideos_PreservesCollisions(t *testing.T) {
 	targetDir := t.TempDir()
-	src := filepath.Join(sourceDir, "clip.mp4")
-	dest := filepath.Join(targetDir, "clip.mp4")
-	if err := os.WriteFile(src, []byte("new-content"), 0644); err != nil {
-		t.Fatalf("write source: %v", err)
-	}
-	if err := os.WriteFile(dest, []byte("old-content"), 0644); err != nil {
-		t.Fatalf("write existing target: %v", err)
-	}
-
-	app := &App{
-		produceState: produceSessionState{
-			historyItems:    make(map[string]ProduceHistoryItem),
-			historyOrder:    make([]string, 0, 1),
-			historyKeyIndex: make(map[string]struct{}),
-		},
-	}
-	item := ProduceHistoryItem{
-		DemoPath:  "demo.dem",
-		TakeIndex: 1,
-		View:      "killer",
-		SpecMode:  1,
-		KillIDs:   []string{"k1"},
-		VideoPath: src,
-	}
-	key := plugingen.BuildProduceHistoryKey(item.DemoPath, item.View, item.SpecMode, item.KillIDs)
-	app.produceState.historyItems[key] = item
-	app.produceState.historyOrder = append(app.produceState.historyOrder, key)
-	app.produceState.historyKeyIndex[key] = struct{}{}
-
 	old := openDirectoryDialog
-	openDirectoryDialog = func(_ context.Context, _ wailsruntime.OpenDialogOptions) (string, error) {
-		return targetDir, nil
-	}
+	openDirectoryDialog = func(context.Context, wailsruntime.OpenDialogOptions) (string, error) { return targetDir, nil }
 	t.Cleanup(func() { openDirectoryDialog = old })
-
-	result, err := app.ExportProduceHistoryVideos()
-	if err != nil {
-		t.Fatalf("ExportProduceHistoryVideos: %v", err)
+	if err := os.WriteFile(filepath.Join(targetDir, "clip.mp4"), []byte("existing"), 0644); err != nil {
+		t.Fatal(err)
 	}
-	if result.Moved != 1 || result.Failed != 0 {
-		t.Fatalf("unexpected result: %+v", result)
+	a := &App{}
+	for _, name := range []string{"first", "second"} {
+		src := filepath.Join(t.TempDir(), "clip.mp4")
+		if err := os.WriteFile(src, []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+		a.appendProduceHistoryItem(name, ProduceHistoryItem{DemoPath: name + ".dem", VideoPath: src})
 	}
-	content, err := os.ReadFile(dest)
-	if err != nil {
-		t.Fatalf("read target: %v", err)
+	result, err := a.ExportProduceHistoryVideos()
+	if err != nil || result.Total != 2 || result.Moved != 2 || result.Failed != 0 {
+		t.Fatalf("export: %+v %v", result, err)
 	}
-	if string(content) != "new-content" {
-		t.Fatalf("target not overwritten, got=%q", string(content))
+	files, err := os.ReadDir(targetDir)
+	if err != nil || len(files) != 3 {
+		t.Fatalf("exported files: %v %v", files, err)
 	}
-	if _, err := os.Stat(src); err != nil {
-		t.Fatalf("source should remain after copy: %v", err)
+	for file, want := range map[string]string{"clip.mp4": "existing", "clip_01.mp4": "first", "clip_02.mp4": "second"} {
+		if got := readFileString(t, filepath.Join(targetDir, file)); got != want {
+			t.Errorf("%s=%q want %q", file, got, want)
+		}
 	}
 }
 
