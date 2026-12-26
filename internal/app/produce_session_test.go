@@ -955,6 +955,10 @@ func TestCleanupProduceTemporaryFiles_RemovesOnlyIntermediateArtifacts(t *testin
 	}
 
 	app := &App{}
+	app.produceState.takeFiles = map[string]ProduceTakeFile{
+		takeFileKey("demoA.dem", 1, "killer"): {Status: "completed", VideoPath: finalVideo},
+	}
+
 	state := &produceSessionRuntime{
 		batchDir:    batchDir,
 		demoSubDirs: map[string]string{"demoA.dem": "demo_a"},
@@ -987,52 +991,37 @@ func TestCleanupProduceTemporaryFiles_RemovesOnlyIntermediateArtifacts(t *testin
 	}
 }
 
-func TestCleanupProduceTemporaryFiles_PreservesFailedTakeArtifacts(t *testing.T) {
-	batchDir := t.TempDir()
-	demoDir := filepath.Join(batchDir, "demo_a")
-	takeVideo := filepath.Join(demoDir, "take0000.mp4")
-	takeAudio := filepath.Join(demoDir, "take0000", "audio.wav")
-	if err := os.MkdirAll(filepath.Dir(takeAudio), 0755); err != nil {
-		t.Fatalf("mkdir take dir: %v", err)
-	}
-	if err := os.WriteFile(takeVideo, []byte("take-video"), 0644); err != nil {
-		t.Fatalf("write take video: %v", err)
-	}
-	if err := os.WriteFile(takeAudio, []byte("take-audio"), 0644); err != nil {
-		t.Fatalf("write take audio: %v", err)
-	}
-
-	plan := ProduceTakePlan{
-		DemoPath:  "demoA.dem",
-		TakeIndex: 1,
-		TakeName:  "take0000",
-		View:      "killer",
-	}
-	app := &App{
-		produceState: produceSessionState{
-			takeFiles: map[string]ProduceTakeFile{
-				takeFileKey(plan.DemoPath, plan.TakeIndex, plan.View): {
-					DemoPath:  plan.DemoPath,
-					TakeIndex: plan.TakeIndex,
-					View:      plan.View,
-					Status:    "failed",
-				},
-			},
-		},
-	}
-	state := &produceSessionRuntime{
-		batchDir:    batchDir,
-		demoSubDirs: map[string]string{"demoA.dem": "demo_a"},
-		plansByTake: map[string]ProduceTakePlan{"demoA.dem#1": plan},
-	}
-
-	app.cleanupProduceTemporaryFiles(state)
-
-	if _, err := os.Stat(takeVideo); err != nil {
-		t.Fatalf("failed take video should be preserved, stat err=%v", err)
-	}
-	if _, err := os.Stat(takeAudio); err != nil {
-		t.Fatalf("failed take audio should be preserved, stat err=%v", err)
+func TestCleanupPreservesUnmergedRecordings(t *testing.T) {
+	for _, status := range []string{"missing", "pending", "recording", "recorded", "waiting_files", "processing", "failed", "unknown", "completed"} {
+		t.Run(status, func(t *testing.T) {
+			plan := ProduceTakePlan{DemoPath: "demoA.dem", TakeIndex: 1, TakeName: "take0000", View: "killer"}
+			state := &produceSessionRuntime{batchDir: t.TempDir(), plansByTake: map[string]ProduceTakePlan{"demoA.dem#1": plan}, queueStopped: true, closeDone: true}
+			video, audio := expectedTakePaths(state, plan)
+			writeTestFile(t, video, 8)
+			writeTestFile(t, audio, 8)
+			a := &App{}
+			if status != "missing" {
+				key := takeFileKey(plan.DemoPath, plan.TakeIndex, plan.View)
+				final := filepath.Join(filepath.Dir(video), "final.mp4")
+				writeTestFile(t, final, 0)
+				a.produceState.takeFiles = map[string]ProduceTakeFile{key: {Status: status, VideoPath: final}}
+			}
+			if !a.canStopProduceSession(state) {
+				t.Fatal("expected failed queue ready for cleanup")
+			}
+			a.cleanupProduceTemporaryFiles(state)
+			if status == "pending" {
+				file := a.produceState.takeFiles[takeFileKey(plan.DemoPath, plan.TakeIndex, plan.View)]
+				if file.Status != "failed" || !strings.Contains(file.Error, filepath.Dir(video)) {
+					t.Fatalf("missing recovery path: %+v", file)
+				}
+			}
+			for _, path := range []string{video, audio} {
+				if _, err := os.Stat(path); err != nil {
+					t.Errorf("recording lost: %v", err)
+				}
+			}
+		})
 	}
 }
 

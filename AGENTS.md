@@ -136,7 +136,7 @@ CS2 Demo 导入、片段选择、自动录制与后期拼接的 Windows 桌面�
 - `PreviewFullRoundPOV` 仅解析预览，不生成文件；只保留目标至少有一次有效击杀的回合，无击杀时 segments 为空。回合起点取 `RoundStart`，有效击杀/死亡以 `RoundFreezetimeEnd` 后为准；生成录制终点为目标死亡后 1 秒，存活时为下一回合开始前 1 秒，无下一回合则回退本回合结束。预览原始 tick 与生成时补边分别见 `internal/demo/full_round_pov.go`、`internal/plugingen/full_round.go`；App 兼容委托位于 `internal/app/full_round_pov.go`。
 - `take_plans[]` 的整局 POV 使用 `view=full_round_pov` 和稳定 `source_id`，附带 `round/player_name/player_steam_id/start_tick/end_tick/end_reason`。
 - 击杀 take plan/history 可附带 `tick_rate`、`record_start_tick`、`record_end_tick` 和 `kill_offsets_seconds`；这些字段只描述实际录制观测与元数据，不改变原有的 Demo 事件窗口或插件命令时序。
-- 批量启动的 `debug.keep_intermediate_files` 仅本会话有效，默认 false；true 时收尾只清理 `*.mux.tmp.mp4`，保留 take 视频/音频中间产物。
+- 批量启动的 `debug.keep_intermediate_files` 仅本会话有效，默认 false；默认收尾只删除合成已完成且另有非空普通成片的 take 原始素材，未合成或状态缺失时保留。true 时收尾只清理 `*.mux.tmp.mp4`，保留 take 视频/音频中间产物。
 - `GetDebugPluginDLLOverride` / `PickDebugPluginDLLOverride` / `ClearDebugPluginDLLOverride` 返回 `active/path`；仅 debug UI 使用，会话级生效，不写配置、不参与组件版本检测，注入目标仍为 CS2 `game/csgo/plugin/bin/server.dll`。
 
 ### 制作、剪辑与清理

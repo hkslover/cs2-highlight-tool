@@ -146,6 +146,9 @@ func (a *App) handleMergeTask(ctx context.Context, state *produceSessionRuntime,
 	// process immediately (instead of blocking the worker forever), and
 	// producemerge additionally bounds the mux with its own timeout.
 	finalVideoPath, err := producemerge.MergeTakeVideoAudioContext(ctx, state.ffmpegExe, task.videoPath, task.audioPath)
+	if err == nil && !isRecordingFile(finalVideoPath) {
+		err = fmt.Errorf("合成视频缺失或为空: %s", finalVideoPath)
+	}
 	if err != nil {
 		a.updateTakeFileEntry(task.plan, func(file *ProduceTakeFile) {
 			file.Status = "failed"
