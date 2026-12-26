@@ -143,12 +143,24 @@ func (a *App) GeneratePluginJSON(req GeneratePluginJSONRequest) (*GeneratePlugin
 	})
 	return result, err
 }
+
+// Check the actual outputs outside the state lock. A missing or empty video
+// cannot satisfy a new recording request, even if deleted outside the app.
 func (a *App) getProduceHistoryKeySet() map[string]struct{} {
 	a.produceStateMu.Lock()
-	defer a.produceStateMu.Unlock()
-	result := make(map[string]struct{}, len(a.produceState.historyKeyIndex))
+	paths := make(map[string]string, len(a.produceState.historyKeyIndex))
 	for key := range a.produceState.historyKeyIndex {
-		result[key] = struct{}{}
+		item, ok := a.produceState.historyItems[key]
+		if ok && item.HistoryType != produceHistoryTypeEdited {
+			paths[key] = item.VideoPath
+		}
+	}
+	a.produceStateMu.Unlock()
+	result := make(map[string]struct{}, len(paths))
+	for key, path := range paths {
+		if isRecordingFile(path) {
+			result[key] = struct{}{}
+		}
 	}
 	return result
 }

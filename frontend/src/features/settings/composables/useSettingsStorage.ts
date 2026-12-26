@@ -1,4 +1,7 @@
 import { reactive, ref, type Ref } from "vue";
+import { resetDemoDirectory } from "@/domains/demo";
+import { useEditDomain } from "@/domains/edit";
+import { resetEditSequenceDurationCache } from "@/features/edit/composables/useEditSequenceActions";
 import type { BackendApi } from "@/shared/backend";
 import type { DemoStorageStats, OutputsStorageStats } from "@/shared/types";
 
@@ -125,6 +128,8 @@ export function useSettingsStorage(
     errorMessage.value = "";
     try {
       Object.assign(outputsStats, await backend.ClearOutputsDirectory());
+      resetEditSequenceDurationCache();
+      useEditDomain().clearSequence();
     } catch (error: unknown) {
       reportError(error);
     } finally {
@@ -140,6 +145,7 @@ export function useSettingsStorage(
     errorMessage.value = "";
     try {
       Object.assign(demoStats, await backend.ClearDemoDirectory());
+      resetDemoDirectory();
     } catch (error: unknown) {
       reportError(error);
     } finally {

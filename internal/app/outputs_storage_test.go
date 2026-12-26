@@ -164,3 +164,72 @@ func TestStorageRejectsRedirectedRoots(t *testing.T) {
 		})
 	}
 }
+
+func TestClearOutputsResetsTakeFilesAndHistoryWithoutResettingEnvironment(t *testing.T) {
+	a := &App{dataDir: t.TempDir()}
+	a.produceState.envEpoch = 42
+	a.resetProduceTakeFiles(nil)
+	path := filepath.Join(a.dataDir, "outputs", "clip.mp4")
+	writeTestFile(t, path, 10)
+	a.appendProduceHistoryItem("recording", ProduceHistoryItem{VideoPath: path})
+	a.appendProduceHistoryItem("edited#1", ProduceHistoryItem{HistoryType: produceHistoryTypeEdited, VideoPath: path})
+	a.updateTakeFileEntry(ProduceTakePlan{DemoPath: "demo.dem", TakeIndex: 1, View: "killer"}, func(f *ProduceTakeFile) { f.Status = "completed"; f.VideoPath = path })
+	if len(a.getProduceHistoryKeySet()) != 1 || len(a.GetProduceTakeFiles().Items) != 1 {
+		t.Fatal("invalid fixture")
+	}
+	if _, err := a.ClearOutputsDirectory(); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.GetProduceHistorySnapshot().Items) != 0 || len(a.GetProduceTakeFiles().Items) != 0 || len(a.produceState.historyKeyIndex) != 0 {
+		t.Fatal("stale recording state")
+	}
+	if a.produceState.envEpoch != 42 {
+		t.Fatal("cleanup reset environment")
+	}
+	writeTestFile(t, path, 10)
+	if len(a.getProduceHistoryKeySet()) != 0 {
+		t.Fatal("a reused filename revived a deleted recording")
+	}
+}
+
+func TestRecordingHistoryNeedsExistingNonemptyVideo(t *testing.T) {
+	a := &App{dataDir: t.TempDir()}
+	path := filepath.Join(a.dataDir, "outputs", "clip.mp4")
+	a.appendProduceHistoryItem("recording", ProduceHistoryItem{VideoPath: path})
+	for _, size := range []int{10, 0, -1} {
+		if size < 0 {
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			writeTestFile(t, path, size)
+		}
+		if _, ok := a.getProduceHistoryKeySet()["recording"]; ok != (size > 0) {
+			t.Errorf("size %d: skip=%t", size, ok)
+		}
+	}
+	if err := os.Mkdir(path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.getProduceHistoryKeySet()) != 0 {
+		t.Fatal("directory counted as video")
+	}
+}
+
+func TestRejectedOutputCleanupPreservesHistory(t *testing.T) {
+	a := &App{dataDir: t.TempDir()}
+	path := filepath.Join(a.dataDir, "outputs", "keep.mp4")
+	writeTestFile(t, path, 10)
+	a.appendProduceHistoryItem("recording", ProduceHistoryItem{VideoPath: path})
+	release, err := a.beginManagedFileUse()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	if _, err := a.ClearOutputsDirectory(); err == nil {
+		t.Fatal("busy cleanup succeeded")
+	}
+	if len(a.GetProduceHistorySnapshot().Items) != 1 || len(a.getProduceHistoryKeySet()) != 1 {
+		t.Fatal("rejected cleanup discarded history")
+	}
+}
