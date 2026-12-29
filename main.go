@@ -2,6 +2,7 @@ package main
 
 import (
 	application "cs2-highlight-tool-v2/internal/app"
+	"cs2-highlight-tool-v2/internal/wanmeicaptcha"
 	"embed"
 	"os"
 
@@ -17,6 +18,9 @@ var assets embed.FS
 var wailsConfigData []byte
 
 func main() {
+	if wanmeicaptcha.RunHelper() {
+		return
+	}
 	// 单例检查：如果已有实例在运行，静默退出
 	cleanup, err := application.EnsureSingleInstance()
 	if err != nil {

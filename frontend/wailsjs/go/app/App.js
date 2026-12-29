@@ -134,6 +134,10 @@ export function GetWorkspaceState() {
   return window['go']['app']['App']['GetWorkspaceState']();
 }
 
+export function HasWanmeiPhoneLogin() {
+  return window['go']['app']['App']['HasWanmeiPhoneLogin']();
+}
+
 export function ImportFiveEMatch(arg1) {
   return window['go']['app']['App']['ImportFiveEMatch'](arg1);
 }
@@ -172,6 +176,14 @@ export function ListSteamRecentMatches() {
 
 export function ListWanmeiRecentMatches(arg1) {
   return window['go']['app']['App']['ListWanmeiRecentMatches'](arg1);
+}
+
+export function LoginWanmeiBySMS(arg1, arg2) {
+  return window['go']['app']['App']['LoginWanmeiBySMS'](arg1, arg2);
+}
+
+export function LogoutWanmei() {
+  return window['go']['app']['App']['LogoutWanmei']();
 }
 
 export function OpenDebugRecordingInFolder(arg1) {
@@ -280,6 +292,10 @@ export function SelectHLAEChannel(arg1) {
 
 export function SendDebugConsoleCommand(arg1) {
   return window['go']['app']['App']['SendDebugConsoleCommand'](arg1);
+}
+
+export function SendWanmeiSMS(arg1) {
+  return window['go']['app']['App']['SendWanmeiSMS'](arg1);
 }
 
 export function SetWorkspaceDir(arg1) {

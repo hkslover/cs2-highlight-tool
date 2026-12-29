@@ -28,6 +28,7 @@
             <n-button
               size="small"
               :loading="loading"
+              :disabled="authBusy || loadingMore"
               @click="refreshMatches"
             >
               {{ t("main.import.wanmei_refresh") }}
@@ -36,6 +37,14 @@
         </div>
       </div>
       <div class="wanmei-content">
+        <WanmeiAccountBar
+          v-model:busy="authBusy"
+          :phone-login="phoneLogin"
+          :loading="loading"
+          :result="result"
+          :disabled="loading || loadingMore || runningImportCount + queuedImportCount > 0"
+          @changed="accountChanged"
+        />
         <div class="manual-import-box">
           <n-space vertical :size="6">
             <n-text depth="3">{{ t("main.import.wanmei_manual_hint") }}</n-text>
@@ -52,7 +61,7 @@
                 size="small"
                 class="manual-submit-btn"
                 type="primary"
-                :disabled="!canSubmitManualMatches"
+                :disabled="authBusy || !canSubmitManualMatches"
                 @click="submitManualMatches"
               >
                 {{ t("main.import.wanmei_manual_import_action") }}
@@ -79,6 +88,7 @@ import { computed, h } from "vue";
 import { NButton, NSpin, NTag } from "naive-ui";
 import type { DataTableColumn } from "naive-ui";
 import { t } from "@/shared/i18n";
+import WanmeiAccountBar from "@/features/import/components/WanmeiAccountBar.vue";
 import ImportMatchList from "@/features/import/components/ImportMatchList.vue";
 import { useWanmeiImport } from "@/features/import/composables/useWanmeiImport";
 
@@ -91,6 +101,10 @@ function onDemosSelected(paths: string[]) {
 }
 
 const {
+  phoneLogin,
+  accountChanged,
+  authBusy,
+  result,
   loading,
   manualMatchInput,
   hasMorePages,
@@ -185,7 +199,7 @@ const columns = computed<DataTableColumn[]>(() => [
         {
           size: "tiny",
           type: "primary",
-          disabled: !matchID || isTaskPending(matchID),
+          disabled: authBusy.value || !matchID || isTaskPending(matchID),
           onClick: () => {
             enqueueMatchImport(matchID);
           },

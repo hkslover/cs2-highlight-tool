@@ -17,7 +17,8 @@ CS2 Demo 导入、片段选择、自动录制与后期拼接的 Windows 桌面�
 | `internal/config/` | 配置读写、默认值、兼容处理、路径规范化与工作目录级 `Store` 事务 |
 | `internal/release/`、`internal/endpoints/`、`internal/download/` | Release 快照、下载地址策略、下载与解压 |
 | `internal/demo/` | Demo 解析、击杀事实、整局 POV 计划 |
-| `internal/wanmei/`、`internal/fivee/` | 对战平台查询与 Demo 下载 |
+| `internal/wanmei/`、`internal/fivee/` | 对战平台查询与 Demo 下载，完美客户端和短信登录 |
+| `internal/wanmeicaptcha/` | Windows 独立 WebView2 窗口，承载完美官方人机验证 |
 | `internal/matches/` | 职业比赛分页查询、HLTV 下载重定向解析、RAR 多 Demo 安全解压与整组缓存提交 |
 | `internal/steam/` | Steam 官方匹配查询与 Demo 下载：Game Coordinator 绑定（仅 Windows）、分享码编解码、GC protobuf 子集解码、`.dem.bz2` 下载与原子提交；本地 `steam_api64.dll` 只在运行时从用户 CS2 安装目录加载，不内嵌/释放/执行任何 Valve 二进制 |
 | `internal/plugingen/`、`internal/clipsjson/` | 无副作用的片段归一化/历史过滤/生成规划与插件 JSON 动作构建 |
@@ -87,7 +88,8 @@ CS2 Demo 导入、片段选择、自动录制与后期拼接的 Windows 桌面�
 ### Demo 导入与解析
 
 - `PickDemoFiles` 返回受管控路径 `<dataDir>/demo/raw/...`，不直接返回原始选择路径。
-- `ListWanmeiRecentMatches(page)` 将小于 1 的页码归一为 1；状态为 `client_not_running|client_not_logged_in|ready`，战绩包含 `download_match_id/k4/k5/rating`。`ImportWanmeiMatch` 接受 `PVP@...`，产物为 `<dataDir>/demo/wanmei/<matchID>/<matchID>.dem`。
+- 完美导入默认使用本机客户端。Windows 可用 `SendWanmeiSMS(phone)` 打开官方人机验证，通过后发送短信，`LoginWanmeiBySMS(phone, code)` 成功后以当前用户 DPAPI 加密保存到 `<dataDir>/wanmei-login.dat`。手机号登录时的 Unix 秒时间戳随凭据保存，重启后沿用。战绩与下载优先使用该工作目录的手机号登录，凭据损坏或过期不得静默切换到客户端。`HasWanmeiPhoneLogin()` 只表示存在手机号登录缓存，有效性以战绩查询为准。`LogoutWanmei()` 清除本地凭据并切回客户端，不操作完美客户端进程。
+- `ListWanmeiRecentMatches(page)` 将小于 1 的页码归一为 1；状态为 `client_not_running|client_not_logged_in|phone_expired|ready`，战绩包含 `download_match_id/k4/k5/rating`。`ImportWanmeiMatch` 接受 `PVP@...`，产物为 `<dataDir>/demo/wanmei/<matchID>/<matchID>.dem`。
 - `GetFiveEPlayerName` 读取持久化 `fivee_player_name`；`ListFiveERecentMatches(playerName, page)` 接受 ID 或含 `domain=<id>` 的分享链接，先规范化并保存 domain ID，页码最小为 1，战绩包含 `match_id/download_match_id/rating`。`ImportFiveEMatch` 接受 ID/URL/zip 名，产物为 `<dataDir>/demo/5e/<matchID>/<matchID>.dem`。
 - Steam 官方匹配导入入口为 `ListSteamRecentMatches` / `ImportSteamMatch`（`internal/app/app_steam.go`，Game Coordinator 绑定在 `internal/steam/`）。列表返回 `status`（`ready|steam_not_running|steam_not_logged_in|cs2_running|gc_unavailable|steam_api_unavailable|unsupported_platform`）与 `raw_match_count/skipped_match_count/downloadable_match_count` 诊断计数；CS2 运行时不发起请求而是直接返回 `cs2_running`（同一账号只允许一条 GC 连接），且不关闭任何进程。`steam_api64.dll` 只在运行时从 `cs2_exe` 所在目录加载并校验必需导出，不内嵌、不释放、不执行 Valve 二进制；仅 Windows 可用，其它平台返回 `unsupported_platform`。
 - `ImportSteamMatch` 接受 `match_id`（列表项）或 `share_code`（可查询该账号未参与的比赛，已验证）。列表快照保存 demo 下载地址，命中时下载不经过 GC（CS2 运行中也能下载），未命中才用 `FullGameInfo` 查询；产物为 `<dataDir>/demo/steam/<matchID>/<matchID>.dem`，复用 `(steam, matchID)` 导入协调键与 `download_progress`（组件 ID 前缀 `steam_import_`）。Valve 只保留约 30 天的官方 demo 下载链接，404 映射为可见的"链接已过期"。

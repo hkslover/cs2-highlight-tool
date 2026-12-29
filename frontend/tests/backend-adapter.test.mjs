@@ -87,3 +87,19 @@ test("propagates a backend rejection without hiding it", async () => {
 
   await assert.rejects(backend.ProbeClipDuration("clip.mp4"), failure);
 });
+
+test("Wanmei keeps SMS codes as strings and reports the selected login source", async () => {
+  const calls = [];
+  installApp({
+    HasWanmeiPhoneLogin: async () => true,
+    SendWanmeiSMS: async (...args) => { calls.push(args); },
+    LoginWanmeiBySMS: async (...args) => { calls.push(args); },
+    LogoutWanmei: async (...args) => { calls.push(args); },
+  });
+  await backend.SendWanmeiSMS("13900000000");
+  await backend.LoginWanmeiBySMS("13900000000", "001234");
+  assert.strictEqual(await backend.HasWanmeiPhoneLogin(), true);
+  await backend.LogoutWanmei();
+  assert.deepEqual(calls, [["13900000000"], ["13900000000", "001234"], []]);
+  clearWindow();
+});
