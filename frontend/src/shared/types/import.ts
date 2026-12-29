@@ -27,7 +27,7 @@ export interface MatchImportRequest {
   match_url: string;
 }
 
-export type WanmeiClientStatus = "client_not_running" | "client_not_logged_in" | "ready";
+export type WanmeiClientStatus = "client_not_running" | "client_not_logged_in" | "phone_expired" | "ready";
 
 export interface WanmeiMatchItem {
   match_id: string;

@@ -22,7 +22,9 @@ export function useWanmeiImport(onDemosSelected?: (paths: string[]) => void) {
   const loadingMore = ref(false);
   const MAX_CONCURRENT_IMPORTS = 2;
   const offEventHandlers: Array<() => void> = [];
-  const lastStatusNotice = ref<WanmeiMatchListResult["status"] | "">("");
+  const phoneLogin = ref(false);
+  const authBusy = ref(false);
+  let disposed = false;
 
   const rows = computed<WanmeiMatchItem[]>(() => result.value?.matches ?? []);
   const runningImportCount = computed(() =>
@@ -34,15 +36,19 @@ export function useWanmeiImport(onDemosSelected?: (paths: string[]) => void) {
   const canSubmitManualMatches = computed(() => parseManualMatchIDs(manualMatchInput.value).length > 0);
 
   function showError(content: string) {
-    message.error(content);
+    if (!disposed) message.error(content);
   }
 
   async function refreshMatches() {
+    if (disposed || loading.value || loadingMore.value) return;
     currentPage.value = 1;
     hasMorePages.value = true;
     loading.value = true;
     try {
+      phoneLogin.value = await backend.HasWanmeiPhoneLogin();
+      if (disposed) return;
       const next = await backend.ListWanmeiRecentMatches(1);
+      if (disposed) return;
       const nextRows = dedupeWanmeiMatches(next?.matches ?? []);
       result.value = {
         status: next?.status ?? "client_not_running",
@@ -50,7 +56,6 @@ export function useWanmeiImport(onDemosSelected?: (paths: string[]) => void) {
         steam_id: next?.steam_id,
         matches: nextRows,
       };
-      notifyWanmeiStatus(result.value.status);
       hasMorePages.value = result.value.status === "ready" && nextRows.length > 0;
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : String(err);
@@ -62,26 +67,15 @@ export function useWanmeiImport(onDemosSelected?: (paths: string[]) => void) {
     }
   }
 
-  function notifyWanmeiStatus(status: WanmeiMatchListResult["status"] | undefined) {
-    if (status === "client_not_running") {
-      if (lastStatusNotice.value !== status) {
-        message.warning(t("main.import.wanmei_status_not_running"));
-        lastStatusNotice.value = status;
-      }
-      return;
-    }
-    if (status === "client_not_logged_in") {
-      if (lastStatusNotice.value !== status) {
-        message.warning(t("main.import.wanmei_status_not_logged_in"));
-        lastStatusNotice.value = status;
-      }
-      return;
-    }
-    lastStatusNotice.value = "";
+  function accountChanged() {
+    if (disposed) return;
+    result.value = null;
+    manualMatchInput.value = "";
+    void refreshMatches();
   }
 
   async function loadMoreMatches() {
-    if (loading.value || loadingMore.value || !hasMorePages.value) return;
+    if (disposed || authBusy.value || loading.value || loadingMore.value || !hasMorePages.value) return;
     if (result.value?.status !== "ready") {
       hasMorePages.value = false;
       return;
@@ -90,6 +84,13 @@ export function useWanmeiImport(onDemosSelected?: (paths: string[]) => void) {
     loadingMore.value = true;
     try {
       const next = await backend.ListWanmeiRecentMatches(nextPage);
+      if (disposed) return;
+      if (next.status !== "ready" || next.steam_id !== result.value?.steam_id) {
+        result.value = next.status === "ready" ? null : next;
+        hasMorePages.value = false;
+        if (!result.value) showError(t("main.import.wanmei_account_changed"));
+        return;
+      }
       const incoming = dedupeWanmeiMatches(next?.matches ?? []);
       if (!incoming.length) {
         hasMorePages.value = false;
@@ -253,7 +254,7 @@ export function useWanmeiImport(onDemosSelected?: (paths: string[]) => void) {
 
   function enqueueMatchImport(matchID: string): boolean {
     const raw = String(matchID || "").trim();
-    if (!raw) return false;
+    if (!raw || authBusy.value || disposed) return false;
     const normalizedKey = normalizeMatchIDKey(raw);
     if (!normalizedKey || taskStateByKey.value[normalizedKey]) return false;
     pendingTasks.value = pendingTasks.value.concat({ rawMatchID: raw, normalizedKey });
@@ -313,6 +314,7 @@ export function useWanmeiImport(onDemosSelected?: (paths: string[]) => void) {
   });
 
   onBeforeUnmount(() => {
+    disposed = true;
     for (const off of offEventHandlers) {
       off();
     }
@@ -320,6 +322,9 @@ export function useWanmeiImport(onDemosSelected?: (paths: string[]) => void) {
   });
 
   return {
+    phoneLogin,
+    accountChanged,
+    authBusy,
     loading,
     manualMatchInput,
     result,

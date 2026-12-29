@@ -108,3 +108,34 @@ func encodeWanmeiLogForTest(raw string) string {
 	}
 	return "^" + string(encoded) + "$"
 }
+
+func TestWanmeiAccountUsesCurrentWorkspace(t *testing.T) {
+	app := newTestAppInTempDir(t)
+	oldRoot := app.workspaceSnapshot().root
+	if phone, err := app.HasWanmeiPhoneLogin(); err != nil || phone {
+		t.Fatalf("unexpected initial state: %v %v", phone, err)
+	}
+	path := filepath.Join(oldRoot, "wanmei-login.dat")
+	if err := os.WriteFile(path, []byte("invalid"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if phone, err := app.HasWanmeiPhoneLogin(); err != nil || !phone {
+		t.Fatalf("lost login source: %v %v", phone, err)
+	}
+	if list, err := app.ListWanmeiRecentMatches(1); err != nil || list.Status != wanmei.PhoneExpired {
+		t.Fatalf("damaged cache: %v %v", list, err)
+	}
+	if !app.workspaceSnapshot().session.closeIfIdle() {
+		t.Fatal("leaked session task")
+	}
+	if err := app.LogoutWanmei(); err == nil {
+		t.Fatal("closed session accepted logout")
+	}
+	installTestWorkspace(t, app, t.TempDir())
+	if err := app.LogoutWanmei(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatal("new workspace removed old login")
+	}
+}

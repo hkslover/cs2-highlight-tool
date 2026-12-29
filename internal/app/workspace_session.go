@@ -9,6 +9,7 @@ import (
 
 	"cs2-highlight-tool-v2/internal/config"
 	"cs2-highlight-tool-v2/internal/envsetup"
+	"cs2-highlight-tool-v2/internal/wanmei"
 )
 
 var workspaceSessionStopWait = 10 * time.Second
@@ -22,6 +23,7 @@ type workspaceSession struct {
 	generation uint64
 	service    *envsetup.Service
 	store      *config.Store
+	wanmei     *wanmei.Account
 	ctx        context.Context
 	cancel     context.CancelFunc
 
@@ -38,6 +40,7 @@ func newWorkspaceSession(root string, generation uint64, service *envsetup.Servi
 		generation: generation,
 		service:    service,
 		store:      serviceStore(service),
+		wanmei:     wanmei.NewAccount(root),
 		ctx:        ctx,
 		cancel:     cancel,
 	}

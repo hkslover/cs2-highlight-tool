@@ -9,6 +9,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -29,6 +30,7 @@ const (
 	ClientNotRunning ClientStatus = "client_not_running"
 	ClientNotLogged  ClientStatus = "client_not_logged_in"
 	ClientReady      ClientStatus = "ready"
+	PhoneExpired     ClientStatus = "phone_expired"
 )
 
 type WanmeiMatchItem struct {
@@ -140,6 +142,9 @@ func defaultOSSResolveHTTPDo(req *http.Request, timeout time.Duration) (*http.Re
 
 func defaultHTTPRequest(req *http.Request, timeout time.Duration) (*http.Response, error) {
 	client := &http.Client{Timeout: timeout}
+	if req.Header.Get("token") != "" {
+		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	}
 	return client.Do(req)
 }
 
@@ -150,13 +155,19 @@ func ProgressComponentID(matchID string) string {
 
 // ListRecentMatches fetches recent Wanmei matches for the logged-in player.
 func ListRecentMatches(page int) (*WanmeiMatchListResult, error) {
+	return Session{}.ListRecentMatches(context.Background(), page)
+}
+
+var errLoginExpired = errors.New("完美登录已过期，请重新登录")
+
+func (s Session) ListRecentMatches(ctx context.Context, page int) (*WanmeiMatchListResult, error) {
 	if page < 1 {
 		page = 1
 	}
 
 	result := &WanmeiMatchListResult{Matches: make([]WanmeiMatchItem, 0)}
 
-	loginInfo, status, err := fetchLocalLoginInfoContext(context.Background())
+	loginInfo, status, err := s.credentials(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +178,11 @@ func ListRecentMatches(page int) (*WanmeiMatchListResult, error) {
 
 	result.Nickname = loginInfo.Nickname
 	result.SteamID = loginInfo.SteamID
-	matches, err := fetchRecentMatchesContext(context.Background(), loginInfo.Token, loginInfo.SteamID, page)
+	matches, err := fetchRecentMatchesContext(ctx, loginInfo.Token, loginInfo.SteamID, page)
+	if s.login != nil && errors.Is(err, errLoginExpired) {
+		result.Status = PhoneExpired
+		return result, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -187,6 +202,10 @@ func ImportDemo(downloadMatchID, cacheRoot string, onProgress func(active bool, 
 // directory; cancellation is checked before the download, between extraction
 // phases and at the final commit.
 func ImportDemoContext(ctx context.Context, downloadMatchID, cacheRoot string, onProgress func(active bool, percent float64, indeterminate bool)) (string, error) {
+	return Session{}.ImportDemoContext(ctx, downloadMatchID, cacheRoot, onProgress)
+}
+
+func (s Session) ImportDemoContext(ctx context.Context, downloadMatchID, cacheRoot string, onProgress func(active bool, percent float64, indeterminate bool)) (string, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -203,7 +222,10 @@ func ImportDemoContext(ctx context.Context, downloadMatchID, cacheRoot string, o
 		return stableSourcePath, nil
 	}
 
-	loginInfo, status, err := fetchLocalLoginInfoContext(ctx)
+	loginInfo, status, err := s.credentials(ctx)
+	if status == PhoneExpired {
+		return "", errLoginExpired
+	}
 	if err != nil {
 		return "", err
 	}
@@ -240,7 +262,10 @@ func ImportDemoContext(ctx context.Context, downloadMatchID, cacheRoot string, o
 	}
 
 	if err := downloadDemoArchive(ctx, ossURL, archivePath, onProgress); err != nil {
-		return "", fmt.Errorf("下载完美 DEM 失败: %w", err)
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		return "", errors.New("下载完美 DEM 失败，请检查网络和磁盘空间")
 	}
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -434,7 +459,7 @@ func fetchRecentMatchesContext(ctx context.Context, token string, steamID string
 	req.Header.Set("Accept", "*/*")
 	req.Header.Set("token", token)
 	req.Header.Set("t", strconv.FormatInt(time.Now().Unix(), 10))
-	req.Header.Set("appversion", "4.2.2")
+	req.Header.Set("appversion", appVersion)
 	req.Header.Set("platform", "ios")
 	req.Header.Set("appTheme", "0")
 	req.Header.Set("gameType", "1,2")
@@ -447,6 +472,9 @@ func fetchRecentMatchesContext(ctx context.Context, token string, steamID string
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		if resp.StatusCode == http.StatusUnauthorized {
+			return nil, errLoginExpired
+		}
 		return nil, fmt.Errorf("完美战绩接口返回状态码: %d", resp.StatusCode)
 	}
 
@@ -465,10 +493,10 @@ func fetchRecentMatchesContext(ctx context.Context, token string, steamID string
 		if message == "" {
 			message = strings.TrimSpace(apiResp.Msg)
 		}
-		if message == "" {
-			message = "未知错误"
+		if code == 401 || expiredLoginMessage(message) {
+			return nil, errLoginExpired
 		}
-		return nil, fmt.Errorf("完美战绩接口错误: %s", message)
+		return nil, fmt.Errorf("完美战绩接口错误（错误码 %d）", code)
 	}
 
 	matches, err := parseMatchList(apiResp.Data)
@@ -476,6 +504,15 @@ func fetchRecentMatchesContext(ctx context.Context, token string, steamID string
 		return nil, err
 	}
 	return matches, nil
+}
+
+func expiredLoginMessage(message string) bool {
+	for _, fragment := range []string{"未登录", "登录失效", "登录已失效", "重新登录", "登录过期", "登录已过期", "登录状态已过期", "token已过期", "token失效"} {
+		if strings.Contains(strings.ToLower(message), fragment) {
+			return true
+		}
+	}
+	return false
 }
 
 func resolveAPIStatusCode(resp matchListAPIResponse) int {
@@ -743,7 +780,7 @@ func resolveOSSURL(signedURL string, headers map[string]string, timeout time.Dur
 func resolveOSSURLContext(ctx context.Context, signedURL string, headers map[string]string, timeout time.Duration) (string, error) {
 	req, err := http.NewRequest(http.MethodGet, signedURL, nil)
 	if err != nil {
-		return "", fmt.Errorf("创建签名请求失败: %w", err)
+		return "", errors.New("创建完美下载请求失败")
 	}
 	for k, v := range headers {
 		req.Header.Set(k, v)
@@ -752,7 +789,10 @@ func resolveOSSURLContext(ctx context.Context, signedURL string, headers map[str
 
 	resp, err := OSSResolveHTTPDoFn(req, timeout)
 	if err != nil {
-		return "", fmt.Errorf("请求签名 URL 失败: %w", err)
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		return "", errors.New("请求完美下载地址失败，请检查网络")
 	}
 	defer resp.Body.Close()
 
@@ -764,6 +804,9 @@ func resolveOSSURLContext(ctx context.Context, signedURL string, headers map[str
 		return location, nil
 	}
 
+	if resp.StatusCode == http.StatusUnauthorized {
+		return "", errLoginExpired
+	}
 	return "", fmt.Errorf("未收到重定向响应，状态码: %d", resp.StatusCode)
 }
 

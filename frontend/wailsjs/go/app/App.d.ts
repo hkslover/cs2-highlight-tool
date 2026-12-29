@@ -75,6 +75,8 @@ export function GetWorkActivity():Promise<app.WorkActivity>;
 
 export function GetWorkspaceState():Promise<app.WorkspaceState>;
 
+export function HasWanmeiPhoneLogin():Promise<boolean>;
+
 export function ImportFiveEMatch(arg1:string):Promise<Array<string>>;
 
 export function ImportManualDownload(arg1:string):Promise<envsetup.StartupState>;
@@ -94,6 +96,10 @@ export function ListMatches(arg1:number):Promise<matches.MatchListResult>;
 export function ListSteamRecentMatches():Promise<steam.MatchListResult>;
 
 export function ListWanmeiRecentMatches(arg1:number):Promise<wanmei.WanmeiMatchListResult>;
+
+export function LoginWanmeiBySMS(arg1:string,arg2:string):Promise<void>;
+
+export function LogoutWanmei():Promise<void>;
 
 export function OpenDebugRecordingInFolder(arg1:string):Promise<void>;
 
@@ -148,6 +154,8 @@ export function SaveClipSettings(arg1:app.ClipSettings):Promise<app.ClipSettings
 export function SelectHLAEChannel(arg1:string):Promise<envsetup.StartupState>;
 
 export function SendDebugConsoleCommand(arg1:app.DebugCommandRequest):Promise<app.DebugCommandResponse>;
+
+export function SendWanmeiSMS(arg1:string):Promise<void>;
 
 export function SetWorkspaceDir(arg1:string):Promise<void>;
 

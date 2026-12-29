@@ -142,6 +142,10 @@ export interface BackendApi {
   ) => Promise<FiveEMatchListResult>;
   ListMatches: (page: number) => Promise<MatchListResult>;
   ListSteamRecentMatches: () => Promise<SteamMatchListResult>;
+  HasWanmeiPhoneLogin: () => Promise<boolean>;
+  SendWanmeiSMS: (phone: string) => Promise<void>;
+  LoginWanmeiBySMS: (phone: string, code: string) => Promise<void>;
+  LogoutWanmei: () => Promise<void>;
   ListWanmeiRecentMatches: (page: number) => Promise<WanmeiMatchListResult>;
   OpenDemoDirectory: () => Promise<void>;
   OpenDemoInFolder: (demoPath: string) => Promise<void>;
